@@ -142,5 +142,15 @@ fun main() {
   lockedFirst.accept(SCREEN_ON,4000);lockedFirst.accept(UNLOCKED,4100);lockedFirst.accept(RESUMED,4500,app,"A");lockedFirst.accept(PAUSED,4800,app,"A")
   val lockRows=lockedFirst.finish();check(duration(lockRows)==1300L && q(lockRows,1) and UsageAccessReconstructor.RESUMPTION != 0 && q(lockRows,1) and UsageAccessReconstructor.INDEPENDENT==0)
   check(firstClosed==firstReturn(4000)) // deterministic identity, no duplicated access
-  println("Monitoramento de acessos: 40 cenarios aprovados")
+  val delivery = "br.com.brainweb.ifood"
+  val transport = "com.taxis99"
+  val shopping = UsageAccessReconstructor(listOf(1000L to 9000L),setOf(app,delivery),1000)
+  shopping.accept(RESUMED,2000,delivery,"Delivery")
+  shopping.accept(PAUSED,4000,delivery,"Delivery")
+  shopping.accept(RESUMED,5000,transport,"Transport")
+  shopping.accept(PAUSED,8000,transport,"Transport")
+  @Suppress("UNCHECKED_CAST")
+  val shoppingApps = shopping.finish().single()["applications"] as List<Map<String,Any>>
+  check(shoppingApps.associate { it["packageId"] to it["durationMs"] } == mapOf(app to 0L, delivery to 2000L))
+  println("Monitoramento de acessos: 41 cenarios aprovados")
 }
