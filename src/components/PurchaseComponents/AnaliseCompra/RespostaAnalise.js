@@ -97,13 +97,13 @@ export default function RespostaAnalise({
   };
   return <View style={s.section}>
     <Text accessibilityRole="header" style={s.title}>Você concorda com essa interpretação?</Text>
-    {sinais.estado === 'OBSERVADOS' && <Text style={s.caption}>Concordar registra sua confirmação e classifica a compra como impulsiva. Discordar mantém sua classificação atual.</Text>}
+    {sinais.estado === 'OBSERVADOS' && <Text style={s.caption}>Ao concordar, você classifica a compra como impulsiva. Se discordar ou escolher “Não sei”, sua classificação atual é mantida.</Text>}
     <View style={s.factors}>{[['CONCORDO', sinais.estado === 'OBSERVADOS' ? 'Concordar e classificar como impulsiva' : 'Concordo'], ['DISCORDO', 'Discordo'], ['NAO_SEI', 'Não sei']].map(([valor, label]) => <Pressable key={valor} accessibilityRole="radio" accessibilityState={{
         selected: resposta === valor,
         disabled: state.busy || !Number.isSafeInteger(revisaoEventos) || !!pending.current && pending.current.resposta !== valor
       }} disabled={state.busy || !Number.isSafeInteger(revisaoEventos) || !!pending.current && pending.current.resposta !== valor} onPress={() => salvar(valor)} style={[s.answer, resposta === valor && s.answerSelected]}><Text style={s.link}>{label}</Text></Pressable>)}</View>
     {state.busy && <ActivityIndicator accessibilityLabel="Registrando resposta à análise" />}
     {state.error && <Text accessibilityRole="alert" style={s.caption}>{state.error}</Text>}
-    <Text accessibilityLiveRegion="polite" style={s.caption}>{resposta ? 'Resposta salva no histórico de classificações. Você pode revisá-la.' : 'Opcional. Sua resposta será registrada sem substituir decisões anteriores.'}</Text>
+    <Text accessibilityLiveRegion="polite" style={s.caption}>{resposta ? 'Resposta salva no histórico de classificações. Você pode revisá-la.' : 'Responder é opcional. Suas decisões anteriores continuam no histórico.'}</Text>
   </View>;
 }

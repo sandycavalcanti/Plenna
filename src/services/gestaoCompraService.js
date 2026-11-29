@@ -29,12 +29,13 @@ function operacoes(session) {
   }
   return map;
 }
-export function confirmarOperacoesRecuperadas(session, compraId, eventos) {
+export function confirmarOperacoesRecuperadas(session, compraId, eventos, aceitaOperacao = () => true) {
   const map = operacoes(session);
   let count = 0;
   for (const [key, p] of map)
     if (
       key.startsWith(compraId + ':') &&
+      aceitaOperacao(p.body) &&
       eventos.some((e) => e.operacaoId === p.body.operacaoId)
     ) {
       map.delete(key);

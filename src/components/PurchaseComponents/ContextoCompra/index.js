@@ -345,7 +345,7 @@ export default function ContextoCompra({
           </Pressable>
         </View>
         <View style={styles.tabs} accessibilityRole="tablist">
-          {['Contexto', 'Itens', 'Análise', 'Histórico'].map(label => <Pressable key={label} accessibilityRole="tab" accessibilityState={{
+          {['Itens', 'Contexto', 'Análise', 'Histórico'].map(label => <Pressable key={label} accessibilityRole="tab" accessibilityState={{
             selected: perspectiva === label,
             disabled: saving
           }} disabled={saving} onPress={() => setPerspectiva(label)} style={[styles.tab, perspectiva === label && styles.tabSelected]}>

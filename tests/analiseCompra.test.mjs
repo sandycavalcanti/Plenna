@@ -108,7 +108,7 @@ test('sem avaliação oferece geração opcional; sessão revogada remove result
   assert.equal(s.posts.length,0);s.press('Gerar reflexão opcional');await s.h.flush();
   s.press('Entender esta análise');await s.h.flush();s.controller.abort();await s.h.flush();
   const displayed=s.h.nodes(n=>n.type==='Text').map(text).join(' ');
-  assert.match(displayed,/Sua sessão mudou/);assert.doesNotMatch(displayed,/compra não estava nos seus planos|Evidências utilizadas/);
+  assert.match(displayed,/Entre novamente para consultar esta análise/);assert.doesNotMatch(displayed,/compra não estava nos seus planos|Evidências utilizadas/);
   s.h.unmount();
 });
 
@@ -136,7 +136,7 @@ test('sem dados financeiros atuais preserva comparação registrada sem inventar
   assert.equal(apresentarAvaliacao(d,1).fatores.some(f=>f.codigo==='LIMITE_EXCEDIDO'),false);
   s.press('Entender esta análise');await s.h.flush();
   const displayed=s.h.nodes(n=>n.type==='Text').map(text).join(' ');
-  assert.match(displayed,/Comparação financeira/);assert.match(displayed,/20,00/);assert.match(displayed,/não comprova um limite vigente/);assert.equal(s.calls.length,1);
+  assert.match(displayed,/Comparação financeira/);assert.match(displayed,/20,00/);assert.match(displayed,/O limite da data da compra pode ter sido diferente/);assert.equal(s.calls.length,1);
   assert.doesNotMatch(displayed,/584,56|84,56/);assert.deepEqual(d,before);assert.equal(s.posts.length,0);
   s.h.unmount();
 });
@@ -146,14 +146,14 @@ test('três fatores do insight derivado e mudanças de validade não reutilizam 
   d.resultado.declaracoes.find(e=>e.campo==='planejamento').valor='PARCIALMENTE';
   const before=structuredClone(d),s=screen(d);await s.h.flush();
   const displayed=()=>s.h.nodes(n=>n.type==='Text').map(text).join(' ');
-  assert.match(displayed(),/Sinais contextuais relacionados/);
+  assert.match(displayed(),/Possíveis sinais de impulsividade/);
   assert.match(displayed(),/Você teria comprado agora se a oferta não existisse/);
   assert.equal(s.posts.length,0);assert.deepEqual(d,before);
   s.press('Entender esta análise');await s.h.flush();
   s.h.update({compraId:1,revisao:1,restricaoInsight:'CANCELAMENTO_REGISTRADO'});await s.h.flush();
   assert.doesNotMatch(displayed(),/Planos, oferta e momento|Você teria comprado agora|Evidências utilizadas/);
   s.h.update({compraId:1,revisao:1,restricaoInsight:undefined,itensPermitidos:[]});await s.h.flush();
-  assert.match(displayed(),/Sinais contextuais relacionados/);
+  assert.match(displayed(),/Possíveis sinais de impulsividade/);
   s.h.update({compraId:1,revisao:2});await s.h.flush();
   assert.doesNotMatch(displayed(),/Planos, oferta e momento|Você teria comprado agora/);
   assert.match(displayed(),/desatualizada/);assert.equal(s.posts.length,0);
@@ -164,7 +164,7 @@ test('sem avaliação mostra dado objetivo; background, sessão e proteção o r
   const initial=envelope({atualidade:'SEM_AVALIACAO',resultado:null,avaliacaoId:null,criadaEm:null});
   const props={compra:{compra_id:1,compra_status:'CONFIRMADA',compra_ativo:1,compra_valor:125.5,tb_compra_item:[{compra_item_id:10}]},itensPermitidos:[10]};
   for(const modo of ['background','session','protected']) {
-    const s=screen(initial,null,props);await s.h.flush();
+    const s=screen(initial,null,{...props,revisao:0});await s.h.flush();
     const displayed=()=>s.h.nodes(n=>n.type==='Text').map(text).join(' ');
     assert.match(displayed(),/Sobre este registro/);assert.match(displayed(),/125,50/);
     assert.equal(s.calls.length,1);assert.equal(s.posts.length,0);
@@ -172,6 +172,24 @@ test('sem avaliação mostra dado objetivo; background, sessão e proteção o r
     if(modo==='session')s.controller.abort();
     if(modo==='protected')s.h.update({compraId:1,revisao:1,...props,restricaoInsight:'COMPRA_OCULTA'});
     await s.h.flush();assert.doesNotMatch(displayed(),/125,50|Sobre este registro/);
+    s.h.unmount();
+  }
+});
+
+test('contexto registrado mantém a análise sem o card de registro mesmo sem avaliação ou com avaliação desatualizada', async () => {
+  for (const avaliacao of [
+    envelope({atualidade:'SEM_AVALIACAO',resultado:null,avaliacaoId:null,criadaEm:null}),
+    envelope({atualidade:'DESATUALIZADA'}),
+  ]) {
+    const s = screen(avaliacao, null, {
+      revisao: 2,
+      compra: {compra_id:1,compra_status:'CONFIRMADA',compra_ativo:1,compra_valor:125.5,tb_compra_item:[{compra_item_id:10}]},
+      itensPermitidos: [10],
+    });
+    await s.h.flush();
+    const displayed = s.h.nodes(n => n.type === 'Text').map(text).join(' ');
+    assert.doesNotMatch(displayed, /Sobre este registro/);
+    if (avaliacao.atualidade === 'DESATUALIZADA') assert.match(displayed, /desatualizada/i);
     s.h.unmount();
   }
 });

@@ -65,7 +65,7 @@ test('respostas incertas ou recusadas não viram respostas negativas nem fatores
   h.mount(h.load('src/components/PurchaseComponents/DescobertasCompra/index.js').default,{compraId:1,revisao:1,compact:true});
   await h.flush();
   const displayed=()=>h.nodes(n=>n.type==='Text').map(text).join(' ');
-  assert.match(displayed(),/Sem evidências contextuais válidas/);
+  assert.match(displayed(),/Ainda há poucas informações para refletir/);
   assert.doesNotMatch(displayed(),/Sem excesso conhecido|Principais fatores/);
   h.nodes(n=>n.type==='Pressable'&&text(n)==='Entender esta análise')[0].props.onPress();
   await h.flush();

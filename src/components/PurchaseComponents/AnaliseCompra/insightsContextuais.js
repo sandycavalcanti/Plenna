@@ -129,17 +129,24 @@ export function fatoresDoInsight(insight) {
   if (!insight) return [];
   const result = insight.evidencias.filter(e => e.campo !== 'planejamentoItem');
   const items = insight.evidencias.filter(e => e.campo === 'planejamentoItem');
-  if (items.length) result.push({
+  if (items.length) {
+    const counts = [
+      ['SIM', 'item planejado', 'itens planejados'],
+      ['PARCIALMENTE', 'item parcialmente planejado', 'itens parcialmente planejados'],
+      ['NAO', 'item não planejado', 'itens não planejados']
+    ].flatMap(([value, singular, plural]) => {
+      const count = items.filter(e => e.valor === value).length;
+      return count ? [`${count} ${count === 1 ? singular : plural}`] : [];
+    });
+    result.push({
     id: 'itens',
     campo: 'itens',
-    titulo: 'Itens com resposta',
+    titulo: 'Planejamento dos itens considerados',
     icone: 'layers-outline',
-    valorCurto: [['SIM', 'planejado', 'planejados'], ['PARCIALMENTE', 'em parte', 'em parte'], ['NAO', 'não planejado', 'não planejados']].map(([value, singular, plural]) => {
-      const count = items.filter(e => e.valor === value).length;
-      return count ? `${count} ${count === 1 ? singular : plural}` : null;
-    }).filter(Boolean).join(' · '),
+    valorCurto: counts.length === 1 ? counts[0] : `${counts.slice(0, -1).join(', ')} e ${counts.at(-1)}`,
     referencias: items.flatMap(e => e.referencias)
-  });
+    });
+  }
   return result;
 }
 export function comporInsightsContextuais(envelope, {
@@ -205,22 +212,22 @@ export function comporInsightsContextuais(envelope, {
       }
     });
   }
-  if (p && p.valor !== 'NAO' && o?.valor === 'SIM' && m) add('PLANEJAMENTO_PROMOCAO_MOMENTO', 'Planos, oferta e momento', `${planejamento[p.valor]}; houve influência de uma promoção e ${momento[m.valor]}.`, m.valor === 'ANTECIPADA' ? 'Você teria comprado agora se a oferta não existisse?' : m.valor === 'ADIADA' ? 'O que ajudou a adiar a compra, mesmo com a oferta?' : 'O que ajudou a manter o momento previsto?', [p, o, m], 'Planejamento, promoção e momento foram declarados juntos. Isso não prova que a oferta causou a mudança.', 0, 3);
-  if (p && n?.valor === 'SIM') add('NECESSIDADE_PLANEJAMENTO', 'Uma necessidade fora do previsto', `${planejamento[p.valor]} e surgiu uma necessidade inesperada.`, 'O que ajudaria a se preparar para uma necessidade semelhante?', [p, n], 'Necessidade inesperada e planejamento podem coexistir. Falta de planejamento, sozinha, não determina impulso.', p.valor === 'NAO' ? 1 : 0, 2);
+  if (p && p.valor !== 'NAO' && o?.valor === 'SIM' && m) add('PLANEJAMENTO_PROMOCAO_MOMENTO', 'Planos, oferta e momento', `${planejamento[p.valor]}. Você contou que uma promoção influenciou a decisão e que ${momento[m.valor]}.`, m.valor === 'ANTECIPADA' ? 'Você teria comprado agora se a oferta não existisse?' : m.valor === 'ADIADA' ? 'O que ajudou a adiar a compra, mesmo com a oferta?' : 'O que ajudou a manter o momento previsto?', [p, o, m], 'Planejamento, promoção e momento foram declarados juntos. Isso não prova que a oferta causou a mudança.', 0, 3);
+  if (p && n?.valor === 'SIM') add('NECESSIDADE_PLANEJAMENTO', 'Uma necessidade fora do previsto', `${planejamento[p.valor]}. Você contou que surgiu uma necessidade inesperada.`, 'O que ajudaria a se preparar para uma necessidade semelhante?', [p, n], 'Necessidade inesperada e planejamento podem coexistir. Falta de planejamento, sozinha, não determina impulso.', p.valor === 'NAO' ? 1 : 0, 2);
   const different = items.filter(e => p?.valor === 'SIM' ? e.valor !== 'SIM' : p?.valor === 'NAO' ? e.valor !== 'NAO' : true);
   if (p && different.length) {
     const counts = fatoresDoInsight({
       evidencias: different
     })[0].valorCurto;
-    add('PLANEJAMENTO_ITENS', p.valor === 'PARCIALMENTE' ? 'Planejamento geral e dos itens' : 'Planos diferentes entre os itens', `${planejamento[p.valor]}; entre os itens com resposta, há ${counts}.`, p.valor === 'NAO' ? 'Como o planejamento desses itens se encaixou numa compra que não estava nos planos?' : 'Como o planejamento de cada item se relacionou com seus planos para a compra?', [p, ...different], 'A resposta geral e as respostas dos itens têm escopos diferentes. Itens sem contexto não foram presumidos.', p.valor === 'PARCIALMENTE' ? 0 : 1, 3);
+    add('PLANEJAMENTO_ITENS', p.valor === 'PARCIALMENTE' ? 'Planejamento geral e dos itens' : 'Planos diferentes entre os itens', `${planejamento[p.valor]}. Entre os itens considerados nesta análise, você indicou ${counts}.`, p.valor === 'NAO' ? 'Como o planejamento desses itens se encaixou numa compra que não estava nos planos?' : 'Como o planejamento de cada item se relacionou com seus planos para a compra?', [p, ...different], 'A resposta geral descreve a compra. O planejamento dos itens considera as respostas usadas nesta análise.', p.valor === 'PARCIALMENTE' ? 0 : 1, 3);
   }
-  if (o?.valor === 'SIM' && n?.valor === 'SIM') add('PROMOCAO_NECESSIDADE', 'Necessidade e oportunidade', 'Houve uma necessidade inesperada e uma promoção também influenciou a decisão.', 'A oferta mudou sua escolha para atender essa necessidade?', [o, n], 'As duas influências foram declaradas; não é possível dizer que a promoção foi determinante.', 0, 2);
-  if (p && o?.valor === 'SIM') add('PLANEJAMENTO_PROMOCAO', 'Seus planos e a oferta', `${planejamento[p.valor]} e uma promoção influenciou a decisão.`, 'Sem a oferta, o que mudaria na sua escolha?', [p, o], 'Planejamento e influência promocional foram declarados. A combinação não define uma classificação.', 0, 2);
-  if (o?.valor === 'SIM' && m) add('PROMOCAO_MOMENTO', 'A oferta e o momento', `Uma promoção influenciou a decisão e ${momento[m.valor]}.`, 'Que outros motivos contribuíram para escolher esse momento?', [o, m], 'Influência promocional e momento foram relatados juntos, sem comprovar uma relação de causa e efeito.', 0, 2);
-  if (p && p.valor !== 'NAO' && m) add('MOMENTO_PLANEJAMENTO', 'Planejamento e momento', `${planejamento[p.valor]} e ${momento[m.valor]}.`, m.valor === 'NO_MOMENTO_PREVISTO' ? 'O que ajudou a manter seu planejamento?' : 'O que contribuiu para mudar o momento previsto?', [p, m], 'O planejamento geral e o momento descrevem aspectos diferentes da mesma decisão.', 0, 2);
+  if (o?.valor === 'SIM' && n?.valor === 'SIM') add('PROMOCAO_NECESSIDADE', 'Necessidade e oportunidade', 'Houve uma necessidade inesperada e uma promoção também influenciou a decisão.', 'A oferta mudou sua escolha para atender essa necessidade?', [o, n], 'Você mencionou a necessidade e a oferta. As respostas não mostram qual delas foi decisiva.', 0, 2);
+  if (p && o?.valor === 'SIM') add('PLANEJAMENTO_PROMOCAO', 'Seus planos e a oferta', `${planejamento[p.valor]}. Você contou que uma promoção influenciou a decisão.`, 'Sem a oferta, o que mudaria na sua escolha?', [p, o], 'Planejamento e influência promocional foram declarados. A combinação não define uma classificação.', 0, 2);
+  if (o?.valor === 'SIM' && m) add('PROMOCAO_MOMENTO', 'A oferta e o momento', `Você contou que uma promoção influenciou a decisão e que ${momento[m.valor]}.`, 'Que outros motivos contribuíram para escolher esse momento?', [o, m], 'Influência promocional e momento foram relatados juntos, sem comprovar uma relação de causa e efeito.', 0, 2);
+  if (p && p.valor !== 'NAO' && m) add('MOMENTO_PLANEJAMENTO', 'Planejamento e momento', `${planejamento[p.valor]}. Você contou que ${momento[m.valor]}.`, m.valor === 'NO_MOMENTO_PREVISTO' ? 'O que ajudou a manter seu planejamento?' : 'O que contribuiu para mudar o momento previsto?', [p, m], 'O planejamento geral e o momento descrevem aspectos diferentes da mesma decisão.', 0, 2);
   if (a && (p || n?.valor === 'SIM')) {
     const context = p ?? n;
-    add('AUTOPERCEPCAO_CONTEXTO', 'Sua percepção no contexto', `${p ? planejamento[p.valor] : 'Surgiu uma necessidade inesperada'} e você ${a.valor === 'SIM' ? 'percebeu' : 'não percebeu'} impulso na decisão.`, 'Que aspecto da decisão mais contribuiu para essa percepção?', [context, a], 'Sua autopercepção é uma declaração voluntária. Ela não é corrigida nem substituída por uma conclusão automática.', 0, 2);
+    add('AUTOPERCEPCAO_CONTEXTO', 'Sua percepção no contexto', `${p ? planejamento[p.valor] : 'Surgiu uma necessidade inesperada'}. Você ${a.valor === 'SIM' ? 'percebeu' : 'não percebeu'} impulso na decisão.`, 'Que aspecto da decisão mais contribuiu para essa percepção?', [context, a], 'Sua autopercepção é uma declaração voluntária. Ela não é corrigida nem substituída por uma conclusão automática.', 0, 2);
   }
   const singles = {
     planejamento: ['Seus planos para a compra', e => `${planejamento[e.valor]}.`, 'O resultado correspondeu ao que você pretendia?'],
@@ -231,13 +238,13 @@ export function comporInsightsContextuais(envelope, {
   };
   for (const e of evidencias.filter(e => singles[e.campo])) {
     const [title, phrase, question] = singles[e.campo];
-    add(`DECLARACAO_${e.campo}`, title, phrase(e), question, [e], 'Só esta informação foi usada; não há evidências suficientes para relacioná-la a outros fatores.');
+    add(`DECLARACAO_${e.campo}`, title, phrase(e), question, [e], 'Esta reflexão usa a resposta disponível para este fator.');
   }
-  if (items.length) add('ITENS_DECLARADOS', 'Planejamento dos itens', `Entre os itens com resposta: ${fatoresDoInsight({
+  if (items.length) add('ITENS_DECLARADOS', 'Planejamento dos itens', `Entre os itens considerados nesta análise, você indicou ${fatoresDoInsight({
     evidencias: items
-  })[0].valorCurto}.`, 'O que orientou a escolha desses itens?', items, 'A reflexão considera somente os itens respondidos; não representa toda a compra.');
+  })[0].valorCurto}.`, 'O que orientou a escolha desses itens?', items, 'A reflexão se refere aos itens considerados nesta análise.');
   const f = get('financeiro');
-  if (f) add('REFERENCIA_FINANCEIRA', 'Uma comparação de valor', f.mensagem, 'Como essa comparação se relaciona com seus planos?', [f], 'É a comparação registrada no cálculo. A referência utilizada não comprova um limite vigente na data da compra.', 0, 2);
+  if (f) add('REFERENCIA_FINANCEIRA', 'Uma comparação de valor', f.mensagem, 'Como essa comparação se relaciona com seus planos?', [f], 'A comparação usa a referência registrada na análise. O limite da data da compra pode ter sido diferente.', 0, 2);
 
   // Ordem lexicográfica de critérios explicáveis, nunca probabilidade psicológica.
   candidates.sort((a, b) => b.criterios.fatores - a.criterios.fatores || b.criterios.contraste - a.criterios.contraste || b.criterios.especificidade - a.criterios.especificidade || compare(a.tipo, b.tipo));

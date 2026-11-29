@@ -6,7 +6,7 @@ import { DASHBOARD_THEME } from '../../constants/dashboardTheme';
 import CalendarioData from '../CalendarioData';
 import CustomButton from '../CustomButton';
 import { formatarValorMoedaParaTela, normalizarValorMoedaParaEntrada } from '../CustomTextInput/currency';
-import { eventosAtuais, saldoQuantidade, saldoReembolso, valorQuantidadeCentavos } from '../../utils/cicloVidaCompra';
+import { centavosRegistrados, eventosAtuais, saldoQuantidade, saldoReembolso, valorQuantidadeCentavos } from '../../utils/cicloVidaCompra';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, View, Text, Pressable, ScrollView, TextInput, ActivityIndicator, KeyboardAvoidingView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,11 +41,22 @@ export default function GerenciarCompra({
     [correction, setCorrection] = useState(null),
     [anulado, setAnulado] = useState(false);
   const initialApplied = useRef(false);
+  const refundValueInitialized = useRef(false);
+  const classificacaoDireta = acaoInicial === 'CLASSIFICACAO';
   const scopedItemId = correction ? correction.itemId : item?.compra_item_id;
   const scopedItem = scopedItemId ? (compra.tb_compra_item || []).find(i => i.compra_item_id === scopedItemId) || (item?.compra_item_id === scopedItemId ? item : null) : null;
   const saldo = saldoQuantidade(scopedItem, state.data?.eventos || [], action, correction?.id);
-  const itemValue = valorQuantidadeCentavos(scopedItem, action === 'DEVOLUCAO' ? Number(scopedItem?.compra_item_quantidade ?? 1) : 1);
-  const refundBalance = saldoReembolso(compra, scopedItem, state.data?.eventos || [], correction?.id);
+  const itemValue = action === 'DEVOLUCAO'
+    ? valorQuantidadeCentavos(scopedItem, Number(scopedItem?.compra_item_quantidade ?? 1))
+    : centavosRegistrados(scopedItem?.compra_item_valor);
+  const refundBalance = scopedItemId && !scopedItem
+    ? null
+    : saldoReembolso(compra, scopedItem, state.data?.eventos || [], correction?.id);
+  useEffect(() => {
+    if (action !== 'REEMBOLSO' || !state.data?.disponivel || correction || refundValueInitialized.current) return;
+    refundValueInitialized.current = true;
+    if (refundBalance > 0) setValor(formatarValorMoedaParaTela(String(refundBalance)));
+  }, [action, state.data, correction, refundBalance]);
   useEffect(() => {
     if (eventoInicial && state.data && !initialApplied.current) {
       initialApplied.current = true;
@@ -81,7 +92,7 @@ export default function GerenciarCompra({
               data: null,
               error: 'Sua sessão mudou. Feche para continuar.'
             });
-            setAction(null);
+            if (!classificacaoDireta) setAction(null);
           }
         };
         session.signal.addEventListener('abort', clear, {
@@ -113,7 +124,13 @@ export default function GerenciarCompra({
       tokenStorage.assertSession(session.id);
       if (data?.versaoContrato !== 1 || data.compraId !== compra.compra_id || !Array.isArray(data.eventos)) throw Error('Histórico indisponível');
       if (alive.current) {
-        const recovered = confirmarOperacoesRecuperadas(session, compra.compra_id, data.eventos);
+        const recovered = confirmarOperacoesRecuperadas(session, compra.compra_id, data.eventos,
+          classificacaoDireta ? body => body.tipo === 'CLASSIFICACAO' && body.corrigeEventoId == null : undefined);
+        if (recovered && classificacaoDireta) {
+          onSaved?.();
+          onClose();
+          return;
+        }
         if (recovered) setAction(null);
         setState({
           loading: false,
@@ -131,6 +148,7 @@ export default function GerenciarCompra({
     }
   }
   function choose(tipo, event = null) {
+    refundValueInitialized.current = false;
     setAction(tipo);
     setCorrection(event);
     setAnulado(false);
@@ -192,7 +210,7 @@ export default function GerenciarCompra({
       }));
       await saver.current(body);
       if (!alive.current) return;
-      if (action === 'EXCLUSAO_REGISTRO') {
+      if (action === 'EXCLUSAO_REGISTRO' || classificacaoDireta) {
         onSaved?.();
         onClose();
         return;
@@ -252,13 +270,12 @@ export default function GerenciarCompra({
                     </Pressable>)}
               </>}
             {action && state.data?.disponivel && <>
-                {action !== 'CLASSIFICACAO' && <View style={purchaseStyles.card}>
-                  <Text style={s.label}>{scopedItem ? scopedItem.compra_item_nome || 'Item selecionado' : 'Compra inteira'}</Text>
-                  <Text style={s.note}>{scopedItem ? 'Esta operação se aplica somente ao item.' : 'Esta operação se aplica à compra inteira.'}</Text>
-                  {scopedItem && <Text style={s.note}>{action === 'DEVOLUCAO' ? 'Valor do item' : 'Valor unitário'}: {itemValue == null ? 'Não informado' : formatarValorMoedaParaTela(String(itemValue)) || 'R$ 0,00'}</Text>}
+                {scopedItem && action !== 'CLASSIFICACAO' && <View style={purchaseStyles.card}>
+                  <Text style={s.label}>{scopedItem.compra_item_nome || 'Item selecionado'}</Text>
+                  {scopedItem && <Text style={s.note}>{action === 'DEVOLUCAO' || (compra.compra_email === false && scopedItem.compra_item_quantidade == null) ? 'Valor do item' : 'Valor unitário'}: {itemValue == null ? 'Não informado' : formatarValorMoedaParaTela(String(itemValue)) || 'R$ 0,00'}</Text>}
                   {scopedItem && action === 'DEVOLUCAO' && Number(compra.compra_desconto) > 0 && <Text style={s.note}>Valor antes do desconto da compra, sem rateio por item.</Text>}
-                  {['DEVOLUCAO', 'CANCELAMENTO'].includes(action) && <Text style={s.note}>{action === 'DEVOLUCAO' ? 'A devolução fica no Histórico. Registre o reembolso separadamente.' : 'O cancelamento fica no Histórico. A situação do registro permanece Confirmada.'}</Text>}
                 </View>}
+                {action === 'DEVOLUCAO' && <Text style={s.note}>Registre o reembolso separadamente, se houver.</Text>}
                 {correction && <View style={purchaseStyles.card}><Text style={purchaseStyles.title}>Corrigir evento registrado</Text>{correction.dados?.valorCentavos != null && <Text style={purchaseStyles.caption}>Valor anterior: {(correction.dados.valorCentavos / 100).toLocaleString('pt-BR', {
                   style: 'currency',
                   currency: 'BRL'
@@ -309,12 +326,16 @@ export default function GerenciarCompra({
               justifyContent: 'center'
             }, action === 'EXCLUSAO_REGISTRO' && {
               backgroundColor: '#B32646'
-            }]} title={busy ? 'Salvando…' : correction ? anulado ? 'Confirmar anulação' : 'Salvar correção' : {EXCLUSAO_REGISTRO: 'Confirmar exclusão', DEVOLUCAO: 'Confirmar devolução', CANCELAMENTO: 'Confirmar cancelamento', REEMBOLSO: 'Confirmar reembolso', CLASSIFICACAO: 'Salvar classificação'}[action]} />
+            }]} title={busy ? 'Salvando…' : correction ? anulado ? 'Confirmar anulação' : 'Salvar correção' : {EXCLUSAO_REGISTRO: 'Confirmar exclusão', DEVOLUCAO: 'Registrar devolução', CANCELAMENTO: 'Registrar cancelamento', REEMBOLSO: 'Registrar reembolso', CLASSIFICACAO: 'Salvar classificação'}[action]} />
                 <Pressable accessibilityRole="button" disabled={busy} onPress={() => {
+              if (classificacaoDireta) {
+                onClose();
+                return;
+              }
               setAction(null);
               setItem(initialItem);
             }} style={s.touch}>
-                  <Text style={s.link}>Voltar às opções</Text>
+                  <Text style={s.link}>{classificacaoDireta ? 'Voltar' : 'Voltar às opções'}</Text>
                 </Pressable>
               </>}
           </ScrollView>
