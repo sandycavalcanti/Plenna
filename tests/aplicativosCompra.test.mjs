@@ -8,7 +8,7 @@ const catalogo = () => ({ versao: 1, aplicativos: [
   { packageId: 'com.mercadolibre', nomeApp: 'Mercado Livre' },
   { packageId: 'com.zzkko', nomeApp: 'SHEIN' },
 ] });
-const amazon = { packageName: 'com.amazon.mShop.android.shopping', durationSeconds: 120 };
+const transport = { packageName: 'com.ubercab', durationSeconds: 120 };
 const TTL = 60 * 60 * 1000;
 const plain = value => JSON.parse(JSON.stringify(value));
 
@@ -19,7 +19,7 @@ async function preparar() {
     consentimento: true, usageAccess: true, catalogo: catalogo(),
     uso: [...catalogo().aplicativos.map((app, i) => ({
       packageName: app.packageId, durationSeconds: (i + 1) * 60,
-    })), amazon],
+    })), transport],
     chamadas: [], envios: [], consultas: 0,
   };
  const context = vm.createContext({
@@ -99,7 +99,7 @@ async function preparar() {
   };
 }
 
-test('lote misto exclui Amazon e desconhecidos; preserva os três apps e o payload diário', async () => {
+test('lote misto exclui transporte e desconhecidos; preserva os apps do catálogo recebido', async () => {
   const { estado, sync } = await preparar();
   estado.uso.push({ packageName: 'com.exemplo.loja', durationSeconds: 60 });
   const resultado = await sync();
@@ -205,7 +205,7 @@ test('catálogo vazio é válido e não gera envio', async () => {
 
 test('sem catálogo explícito o payload não autoriza nenhum package', async () => {
   const { payload } = await preparar();
-  assert.equal(payload([amazon]).registros.length, 0);
+  assert.equal(payload([transport]).registros.length, 0);
 });
 
 for (const bloqueio of ['consentimento', 'usageAccess']) test(bloqueio + ' continua impedindo catálogo/coleta/envio', async () => {

@@ -155,7 +155,7 @@ test('classification badge clearly identifies a voluntary label and updates in b
   );
   r.unmount();
 });
-test('purchase list has no clear-filter rendering while preserving the period filter', () => {
+test('purchase list limits the banner to specific filters and preserves the selected period', () => {
   const source = readFileSync(
     new URL('../src/pages/PurchasesScreen/index.js', import.meta.url),
     'utf8',
@@ -165,6 +165,18 @@ test('purchase list has no clear-filter rendering while preserving the period fi
     'utf8',
   );
   assert.doesNotMatch(source, /Limpar filtro/);
+  const predicate = source.match(/const temFiltroAnaliticoEspecifico = ([\s\S]*?);/)?.[1];
+  assert.ok(predicate);
+  const hasSpecificFilter = new Function('filtroConsumo', 'return ' + predicate);
+  assert.equal(hasSpecificFilter({ periodo: '2026-11', timezone: 'America/Sao_Paulo' }), false);
+  for (const filter of [{ categoriaId: 2 }, { grupoCategoria: 'SEM' }, { classificacao: 'PENDENTE' }, { pagamento: 'SEM' }]) {
+    assert.equal(hasSpecificFilter({ periodo: '2026-11', ...filter }), true);
+  }
+  assert.match(source, /temFiltroAnaliticoEspecifico && <View style=\{styles.analysisFilterBanner\}/);
+  const clear = source.match(/styles\.analysisFilterAction\} onPress=\{\(\) => \{([\s\S]*?)\}\}>/)?.[1];
+  assert.ok(clear);
+  assert.match(clear, /filtroConsumo: undefined/);
+  assert.doesNotMatch(clear, /setFiltros/);
    assert.match(source, /comprasPeriodo\(\s*eligiblePurchases\s*,\s*filtroConsumo\s*\)/);
   assert.doesNotMatch(source, /mostrarOcultas|Compras ocultas|Voltar às compras visíveis/);
   assert.match(source, /summaries\[purchase\.compra_id\]\?\.oculto === true/);

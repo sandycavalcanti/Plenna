@@ -33,7 +33,7 @@ test('planejamento parcial, promoção e antecipação produzem relação de tr�
 test('necessidade inesperada com falta de planejamento pode prevalecer sobre promoção',()=>{
   const c=compose(avaliacao({planejamento:'NAO',necessidadeInesperada:'SIM',influenciaPromocional:'SIM'}));
   assert.equal(c.principal.tipo,'NECESSIDADE_PLANEJAMENTO');
-  assert.match(c.principal.reflexao,/não estava nos seus planos e surgiu uma necessidade inesperada/);
+  assert.match(c.principal.reflexao,/não estava nos seus planos\. Você contou que surgiu uma necessidade inesperada/);
   assert.doesNotMatch(c.principal.reflexao,/impulsiv/);
 });
 
@@ -42,9 +42,9 @@ test('compra planejada com itens não planejados usa somente os itens com respos
   d.resultado.limitacoes.push('ITENS_COM_CONTEXTO_AUSENTE');
   const c=compose(d);
   assert.equal(c.principal.tipo,'PLANEJAMENTO_ITENS');
-  assert.match(c.principal.reflexao,/entre os itens com resposta, há 1 não planejado/);
+  assert.match(c.principal.reflexao,/Entre os itens considerados nesta análise, você indicou 1 item não planejado/);
   assert.equal(c.principal.evidencias.filter(e=>e.itemId).length,1);
-  assert.match(c.principal.relacao,/Itens sem contexto não foram presumidos/);
+  assert.match(c.principal.relacao,/as respostas usadas nesta análise/);
   const allowed=compose(d,{itensPermitidos:[11,12]});
   assert.equal(allowed.principal.tipo,'DECLARACAO_planejamento');
   assert.equal(allowed.principal.evidencias.some(e=>e.itemId===10),false);
@@ -54,9 +54,31 @@ test('autopercepção negativa ou positiva não é contradita nem convertida em 
   for(const valor of ['SIM','NAO']) {
     const c=compose(avaliacao({planejamento:'SIM',autopercepcaoImpulsividade:valor}));
     assert.equal(c.principal.tipo,'AUTOPERCEPCAO_CONTEXTO');
-    assert.match(c.principal.reflexao,valor==='SIM'?/você percebeu impulso/:/você não percebeu impulso/);
+    assert.match(c.principal.reflexao,valor==='SIM'?/Você percebeu impulso/:/Você não percebeu impulso/);
     assert.match(c.principal.relacao,/não é corrigida nem substituída/);
   }
+});
+
+test('combinações contextuais usam frases naturais e preservam singular e plural dos itens', () => {
+  for (const planejamento of ['SIM', 'PARCIALMENTE', 'NAO']) {
+    for (const momento of ['ANTECIPADA', 'ADIADA', 'NO_MOMENTO_PREVISTO']) {
+      for (const influenciaPromocional of ['SIM', 'NAO']) {
+        const c = compose(avaliacao({ planejamento, momento, influenciaPromocional, necessidadeInesperada: 'SIM', autopercepcaoImpulsividade: 'NAO' }, [
+          { itemId: 10, valor: 'PARCIALMENTE' }, { itemId: 11, valor: 'NAO' },
+          { itemId: 12, valor: 'SIM' }, { itemId: 13, valor: 'NAO' }
+        ]));
+        for (const insight of [c.principal, ...c.complementares]) {
+          assert.match(insight.reflexao, /\.$/);
+          assert.doesNotMatch(insight.reflexao, /[;·•]|\?\?/);
+        }
+      }
+    }
+  }
+  const insight = compose(avaliacao({}, [
+    { itemId: 10, valor: 'SIM' }, { itemId: 11, valor: 'PARCIALMENTE' },
+    { itemId: 12, valor: 'NAO' }, { itemId: 13, valor: 'NAO' }
+  ])).principal;
+  assert.match(insight.reflexao, /1 item planejado, 1 item parcialmente planejado e 2 itens não planejados\./);
 });
 
 test('evidência única gera reflexão simples; ausência, recusa e desconhecimento não inventam relações',()=>{
@@ -106,7 +128,7 @@ test('R1 usa somente a observação registrada, sem reconstruir valores atuais o
   d.resultado.evidencias.push({referencia:'perfil:limite-atual',natureza:'DECLARADO'});
   const c=compose(d),all=[c.principal,...c.complementares];
   const f=all.find(i=>i.tipo==='REFERENCIA_FINANCEIRA');assert.ok(f);assert.match(f.reflexao,/20,00/);
-  assert.match(f.relacao,/não comprova um limite vigente/);
+  assert.match(f.relacao,/O limite da data da compra pode ter sido diferente/);
   d.resultado.evidencias=d.resultado.evidencias.filter(e=>e.referencia!=='perfil:limite-atual');
   assert.equal([compose(d).principal,...compose(d).complementares].some(i=>i.tipo==='REFERENCIA_FINANCEIRA'),false);
 });

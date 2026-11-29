@@ -10,7 +10,6 @@ import { styles as s } from './styles';
 import { apresentarDadosObjetivos } from './dimensoes';
 import { interpretarSinais } from './sinaisDecisao';
 import RespostaAnalise from './RespostaAnalise';
-import AnaliseAutomatica from '../AnaliseAutomatica';
 export function formatarAtualizacao(value) {
   if (typeof value !== 'string' || !value.trim() || !Number.isFinite(Date.parse(value))) return null;
   const date = new Date(value),
@@ -103,7 +102,7 @@ export default function AnaliseCompra({
     CANCELAMENTO_REGISTRADO: 'Há cancelamento registrado. O insight não será tratado como atual.',
     COMPRA_NAO_CONFIRMADA: 'O insight fica disponível para compras confirmadas.'
   };
-  const message = state.status === 'session' ? 'Sua sessão mudou. Entre novamente para consultar.' : state.status === 'conflict' ? 'Suas respostas mudaram. Recarregue a análise.' : !ready ? 'Não foi possível consultar a análise agora.' : stale ? 'Esta avaliação está desatualizada. Atualize para considerar os dados atuais.' : restricaoInsight ? restrictions[restricaoInsight] ?? 'O insight está indisponível para esta compra.' : !state.dados?.resultado ? 'Nenhuma avaliação registrada para esta compra.' : composto.estado === 'INVALIDO' ? 'Não foi possível verificar as evidências desta avaliação.' : composto.estado === 'INDISPONIVEL' ? 'Não há insight disponível para a situação atual desta compra.' : !insight ? 'Sem evidências contextuais válidas para uma reflexão sobre os motivos desta compra.' : insight.reflexao;
+  const message = state.status === 'session' ? 'Entre novamente para consultar esta análise.' : state.status === 'conflict' ? 'Suas respostas mudaram. Recarregue a análise.' : !ready ? 'Não foi possível consultar a análise agora.' : stale ? 'Esta análise está desatualizada. Atualize para considerar suas respostas e os dados atuais.' : restricaoInsight ? restrictions[restricaoInsight] ?? 'O insight está indisponível para esta compra.' : !state.dados?.resultado ? 'Ainda não há uma análise para esta compra.' : composto.estado === 'INVALIDO' ? 'Não foi possível verificar as evidências desta avaliação.' : composto.estado === 'INDISPONIVEL' ? 'Não há insight disponível para a situação atual desta compra.' : !insight ? 'Ainda há poucas informações para refletir sobre os motivos desta compra.' : insight.reflexao;
   const open = () => {
     const value = {
       avaliacao: state.dados,
@@ -115,8 +114,7 @@ export default function AnaliseCompra({
     if (onOpenDetails) onOpenDetails(value);else setLocalPanel(value);
   };
   return <View style={s.content}>
-    {!restricaoInsight && respostaPermitida && <AnaliseAutomatica compact compraId={compraId} revisao={revisao} refreshKey={refreshKey} active={active} />}
-    {!insight && objetivo && <View style={s.reflection}><Ionicons name="receipt-outline" size={22} color={DASHBOARD_THEME.colors.navy} /><View style={s.copy}>
+    {!(revisao > 0) && !stale && !insight && objetivo && <View style={s.reflection}><Ionicons name="receipt-outline" size={22} color={DASHBOARD_THEME.colors.navy} /><View style={s.copy}>
       <Text accessibilityRole="header" style={s.title}>Sobre este registro</Text><Text style={s.body}>{objetivo.observacao}</Text>
       <Text style={s.caption}>{objetivo.origem}. Contexto voluntário e histórico são dimensões independentes.</Text>
       <Text style={s.body}>{objetivo.pergunta}</Text>
@@ -138,7 +136,7 @@ export default function AnaliseCompra({
     </View>}
     {active && ready && insight && sinais.estado === 'OBSERVADOS' && !restricaoInsight && !stale && respostaPermitida && <RespostaAnalise key={sinais.id} compraId={compraId} avaliacao={state.dados} sinais={sinais} revisaoEventos={revisaoEventos} eventos={eventos} onSaved={onDecisaoSalva} />}
     {active && ready && !restricaoInsight && <View style={s.classification}><Ionicons name="person-outline" size={20} color={DASHBOARD_THEME.colors.navy} /><Text style={s.body}>Sua classificação: {classificacao ?? 'Ainda não informada'}</Text></View>}
-    {active && ready && !restricaoInsight && onClassificar && <Pressable accessibilityRole="button" onPress={onClassificar} style={s.action}><Text style={s.link}>Revisar classificação</Text></Pressable>}
+    {active && ready && !restricaoInsight && onClassificar && <Pressable accessibilityRole="button" onPress={onClassificar} style={s.action}><Text style={s.link}>{classificacao || decisaoHumana?.tipo === 'CLASSIFICACAO' ? 'Revisar classificação' : 'Classificar compra'}</Text></Pressable>}
     {insight?.pergunta && <View style={s.reflection}><Ionicons name="chatbubble-ellipses-outline" size={22} color={DASHBOARD_THEME.colors.navy} /><View style={s.copy}>
       <Text accessibilityRole="header" style={s.title}>Para refletir</Text><Text style={s.body}>{insight.pergunta}</Text>
     </View></View>}

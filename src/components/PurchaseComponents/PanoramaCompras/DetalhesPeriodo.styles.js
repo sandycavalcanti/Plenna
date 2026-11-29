@@ -56,6 +56,7 @@ export const s = StyleSheet.create({
     gap: 10,
     justifyContent: 'space-between'
   },
+  infoButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   grow: {
     flex: 1,
     minWidth: 0

@@ -13,12 +13,12 @@ export function interpretarSinais(composto) {
   if (composto?.motivo === 'EVIDENCIAS_CONFLITANTES') return {
     ...base,
     estado: 'CONFLITANTES',
-    titulo: 'Evidências conflitantes; revise as respostas registradas'
+    titulo: 'Algumas respostas estão em conflito. Revise o que foi registrado.'
   };
   if (composto?.estado !== 'VALIDO' || !principal) return {
     ...base,
     estado: 'LIMITADAS',
-    titulo: 'Informações limitadas para interpretar os sinais'
+    titulo: 'Ainda há poucas informações para avaliar esta compra.'
   };
   const evidencias = principal.evidencias;
   const valor = campo => evidencias.find(e => e.campo === campo)?.valor;
@@ -33,16 +33,16 @@ export function interpretarSinais(composto) {
   if (combinacao) return {
     ...base,
     estado: 'OBSERVADOS',
-    titulo: 'Sinais contextuais relacionados à impulsividade'
+    titulo: 'Possíveis sinais de impulsividade'
   };
   if (plano === 'SIM' && (percepcao === 'NAO' || promocao === 'NAO') && !itemNaoPlanejado && momento !== 'ANTECIPADA' && percepcao !== 'SIM') return {
     ...base,
     estado: 'NAO_IDENTIFICADOS',
-    titulo: 'Nenhum sinal identificado nas evidências avaliadas'
+    titulo: 'Nenhum sinal identificado nas respostas analisadas'
   };
   return {
     ...base,
     estado: 'LIMITADAS',
-    titulo: 'Informações limitadas para interpretar os sinais'
+    titulo: 'Ainda há poucas informações para avaliar esta compra.'
   };
 }

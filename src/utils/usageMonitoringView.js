@@ -3,7 +3,34 @@ import { dataLocalRegistroUso } from './historicoTempoUso.js';
 const names = {
   'com.zzkko': 'SHEIN',
   'com.shopee.br': 'Shopee',
-  'com.mercadolibre': 'Mercado Livre'
+  'com.mercadolibre': 'Mercado Livre',
+  'com.amazon.mShop.android.shopping': 'Amazon Shopping',
+  'com.alibaba.aliexpresshd': 'AliExpress',
+  'com.einnovation.temu': 'Temu',
+  'com.luizalabs.mlapp': 'Magalu',
+  'com.b2w.americanas': 'Americanas',
+  'com.novapontocom.casasbahia': 'Casas Bahia',
+  'br.com.lojasrenner': 'Renner',
+  'br.com.cea.appb2c': 'C&A',
+  'br.com.riachuelo.app': 'Riachuelo',
+  'br.com.brainweb.ifood': 'iFood',
+  'com.grability.rappi': 'Rappi',
+  'com.vanuatu.aiqfome': 'aiqfome',
+  'br.com.carrefour': 'Carrefour',
+  'br.com.paodeacucarmais': 'Pão de Açúcar Mais',
+  'com.daki': 'Daki',
+  'com.cerveceriamodelo.modelonow': 'Zé Delivery',
+  'br.com.netshoes.app': 'Netshoes',
+  'br.com.sbf.centauro': 'Centauro',
+  'com.boticario.mobile': 'O Boticário',
+  'latam.sephora.sephorabr': 'Sephora',
+  'br.com.kabum.webviewapp': 'KaBuM!',
+  'br.com.madeiramadeira': 'MadeiraMadeira',
+  'br.com.enjoei.app': 'Enjoei',
+  'com.schibsted.bomnegocio.androidApp': 'OLX',
+  'br.com.drogaraia': 'Droga Raia',
+  'br.com.drogasil': 'Drogasil',
+  'br.com.petz': 'Petz',
 };
 export const usageAppName = packageId => names[packageId] ?? 'Aplicativo de compra';
 export function usageDuration(seconds) {
@@ -135,7 +162,7 @@ export function usageLastUpdate(data) {
 }
 
 // Apenas apresentação: mantém os acumulados e a ambiguidade fornecidos pela API.
-export const usageTimeLabel = seconds => usageDuration(seconds).replace(/(\d)(h|min|s)/g, '$1 $2');
+export const usageTimeLabel = seconds => seconds === 0 ? '0 min' : usageDuration(seconds).replace(/(\d)(h|min|s)/g, '$1 $2');
 export function usageMonthLabel(month) {
   const [year, number] = month.split('-').map(Number);
   return new Date(year, number - 1, 15).toLocaleDateString('pt-BR', {
@@ -189,6 +216,7 @@ export function usageCardMetrics(data, today) {
     apps: []
   };
   const metrics = usagePeriodMetrics(data);
+  if (metrics.total === 0 && data.observations?.some(o => o.sourceStatus === 'UNAVAILABLE')) return { total: null, apps: [] };
   if (metrics.total == null || !Number.isFinite(metrics.total) || metrics.total < 0) return {
     total: null,
     apps: []
@@ -221,7 +249,7 @@ export function usageCardState(period, data, metrics, compact) {
   const messages = {
     DISABLED: 'Monitoramento desativado.',
     PERMISSION: 'Permita o acesso no Android para atualizar os registros.',
-    ACTIVATION: 'Conclua a ativação no Perfil.',
+    ACTIVATION: compact ? 'Conclua a ativação no Perfil.' : 'Confirme para atualizar os registros neste aparelho.',
     SERVICE_UNAVAILABLE: 'Tempo em aplicativos indisponível no momento.',
     STATUS_UNAVAILABLE: 'Não foi possível verificar o monitoramento.',
     SOURCE_UNAVAILABLE: 'Os registros estão temporariamente indisponíveis.',
@@ -230,16 +258,22 @@ export function usageCardState(period, data, metrics, compact) {
     LOADING: 'Carregando tempo registrado…',
     SYNCING: 'Atualizando registros…',
     PENDING: 'Seus registros aparecerão após a próxima atualização.',
-    PAUSED: metrics.total != null ? 'Atualizações pausadas.' : 'Aguardando liberação para atualizar.',
-    EMPTY: compact ? 'Nenhum registro hoje.' : 'Nenhum registro neste mês.'
+    PAUSED: 'Atualizações pausadas.',
+    EMPTY: compact ? 'Aguardando uma leitura do Android para hoje.' : 'Nenhum registro neste mês.'
   };
   let message = messages[state.kind] ?? null;
   if (['DATA', 'PARTIAL'].includes(state.kind)) {
-    if (metrics.total == null) message = 'Não foi possível calcular o tempo registrado neste período.';else if (data?.observations?.some(o => o.sourceStatus === 'UNAVAILABLE')) message = 'Alguns registros podem estar desatualizados.';else if (metrics.total > 0 && !metrics.apps.length) message = 'Detalhamento por aplicativo indisponível.';
+    if (metrics.total == null) message = 'Não foi possível calcular o tempo registrado neste período.';
+    else if (data?.observations?.some(o => o.sourceStatus === 'UNAVAILABLE' && o.lastAvailable?.applications?.some(app => app.durationSeconds != null && !app.suppression))) message = 'Alguns registros podem estar desatualizados.';
+    else if (data?.observations?.some(o => o.sourceStatus === 'UNAVAILABLE')) message = 'Há períodos sem dados de uso disponíveis.';
+    else if (metrics.total === 0) message = compact || period.today && usageCardMetrics(usageTodayData(data, period.today), period.today).total === 0
+      ? 'Nenhum tempo de uso registrado hoje' : 'Nenhum tempo de uso registrado neste mês.';
+    else if (!metrics.apps.length) message = 'Detalhamento por aplicativo indisponível.';
   }
   return {
     ...state,
+    kind: compact && state.kind === 'EMPTY' ? 'PENDING' : state.kind,
     message,
-    action: period.monitoring === 'SERVICE_DISABLED' || state.kind === 'PAUSED' ? null : state.action
+    action: !compact && state.kind === 'ACTIVATION' ? 'RESUME' : period.monitoring === 'SERVICE_DISABLED' || state.kind === 'PAUSED' ? null : state.action
   };
 }

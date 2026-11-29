@@ -33,6 +33,10 @@ export default function PurchasesScreen({
 } = {}) {
   const navigation = useNavigation();
   const filtroConsumo = route?.params?.filtroConsumo;
+  const temFiltroAnaliticoEspecifico = Boolean(
+    filtroConsumo?.classificacao || filtroConsumo?.categoriaId ||
+    filtroConsumo?.grupoCategoria || filtroConsumo?.pagamento != null
+  );
   const contextoNavegacao = useRef({
     filtroConsumo,
     navigation
@@ -445,14 +449,13 @@ export default function PurchasesScreen({
         />
       ) : null}
 
-      {filtroConsumo && <View style={styles.analysisFilterBanner}>
+      {temFiltroAnaliticoEspecifico && <View style={styles.analysisFilterBanner}>
         <MaterialCommunityIcons name="filter-variant" size={18} color={COLORS.cadTitulo} />
         <Text style={styles.analysisFilterTitle}>Filtros de análise ativos</Text>
-        <Pressable accessibilityRole="button" style={styles.analysisFilterAction} onPress={() => {
+        <Pressable accessibilityRole="button" accessibilityHint="Remove o filtro de análise e mantém o período selecionado" style={styles.analysisFilterAction} onPress={() => {
         navigation.setParams({
           filtroConsumo: undefined
         });
-        setFiltros(filtrosTemporaisIniciais());
       }}>
           <Text style={styles.analysisFilterActionText}>Ver todas</Text>
         </Pressable>

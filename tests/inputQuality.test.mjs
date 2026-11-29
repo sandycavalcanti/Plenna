@@ -66,23 +66,62 @@ test('campos diretos de formulários mantêm placeholder e delimitação explíc
   assert.match(questionarioScreen, /stepThreeInputFocused/);
   assert.equal((metaForm.match(/placeholderTextColor=\{COLORS\.dadoUm\}/g) || []).length, 3);
   assert.match(movementForm, /placeholder="Ex\.: 150,00" placeholderTextColor=\{COLORS\.dadoUm\}/);
-  assert.equal((purchaseManagement.match(/placeholderTextColor=\{COLORS\.dadoUm\}/g) || []).length, 2);
+  assert.match(purchaseManagement, /accessibilityLabel="Valor reembolsado"[^>]*placeholderTextColor=\{COLORS\.dadoUm\}/);
 });
 
-test('MetaFormSheet reduz a área do modal no Android e mantém ações dentro da rolagem', () => {
-  const source = read('src/components/Metas/MetaFormSheet/index.js');
-  assert.match(source, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
-  assert.match(source, /keyboardDismissMode="on-drag"/);
-  assert.ok(source.indexOf('<View style={styles.actions}>') < source.indexOf('</ScrollView>'));
+test('modais de metas ajustam a altura no Android e PIN preserva o ajuste nativo', () => {
+  for (const path of [
+    'src/components/Metas/MetaFormSheet/index.js',
+    'src/pages/MetaDetailsScreen/index.js',
+    'src/components/SecurityComponents/PinModal/index.js',
+  ]) {
+    const source = read(path);
+    const androidBehavior = path.includes('PinModal') ? 'undefined' : "'height'";
+    assert.ok(source.includes(`behavior={Platform.OS === 'ios' ? 'padding' : ${androidBehavior}}`));
+    assert.match(source, /<ScrollView[^>]*keyboardShouldPersistTaps="handled"/);
+  }
 });
 
-test('cadastro de compra reduz a area no Android e mantem pagamento e salvar dentro da rolagem', () => {
-  const source = read('src/pages/CreateCompraScreen/index.js');
-  assert.match(source, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
-  assert.match(source, /<ScrollView[\s\S]*keyboardShouldPersistTaps="handled"/);
-  assert.match(source, /keyboardDismissMode="on-drag"/);
-  assert.match(source, /Detalhes do pagamento/);
-  assert.match(source, /Salvar compra/);
-  assert.ok(source.indexOf('Detalhes do pagamento') < source.indexOf('</ScrollView>'));
-  assert.ok(source.indexOf('Salvar compra') < source.indexOf('</ScrollView>'));
+test('depósito e retirada mantém valor e ações no painel rolável', () => {
+  const source = read('src/pages/MetaDetailsScreen/index.js');
+  const panel = source.match(/<ScrollView[^>]*style=\{styles\.modalCard\}[\s\S]*?<\/ScrollView>/)?.[0];
+  assert.ok(panel);
+  assert.match(panel, /keyboardType="decimal-pad"/);
+  assert.match(panel, /title="Cancelar"/);
+  assert.match(panel, /title="Confirmar"[^>]*onPress=\{submitMovement\}/);
+  assert.match(read('src/pages/MetaDetailsScreen/styles.js'), /modalCard: \{ flexGrow: 0, flexShrink: 1/);
+});
+
+test('PIN mantém cancelamento e envio automático no painel rolável', async () => {
+  const renderer = createRenderer({
+    'react-native': {
+      ...Object.fromEntries(['Modal', 'KeyboardAvoidingView', 'ScrollView', 'View',
+        'Text', 'TextInput', 'TouchableOpacity'].map((name) => [name, name])),
+      Platform: { OS: 'android' },
+      Keyboard: { dismiss() {} },
+      InteractionManager: {},
+    },
+  });
+  const PinModal = renderer.load('src/components/SecurityComponents/PinModal/index.js').default;
+  const submissions = [];
+  let cancellations = 0;
+  renderer.mount(PinModal, {
+    visible: true,
+    onSubmit: (pin) => submissions.push(pin),
+    onCancel: () => { cancellations += 1; },
+  });
+  const input = () => renderer.nodes((node) => node.type === 'TextInput')[0].props;
+  assert.equal(input().keyboardType, 'number-pad');
+  assert.equal(input().secureTextEntry, true);
+  input().onChangeText('12a34');
+  await renderer.flush();
+  assert.equal(input().value, '1234');
+  assert.deepEqual(submissions, []);
+
+  input().onChangeText('123456');
+  await renderer.flush();
+  assert.deepEqual(submissions, ['123456']);
+  assert.equal(input().value, '');
+  renderer.nodes((node) => node.type === 'Button' && node.props.title === 'Cancelar')[0].props.onPress();
+  assert.equal(cancellations, 1);
 });

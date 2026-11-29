@@ -29,6 +29,7 @@ import { obterContextoRecomendacao } from '../../api/recomendacoes';
 import { useDescobertasResumo } from '../../hooks/useDescobertasResumo';
 import { cartoesResumo } from '../../utils/selecionarDescobertas';
 import AppEmptyState from '../../components/Common/AppEmptyState';
+import RecomendacoesCarrossel from '../../components/HomeComponents/RecomendacoesCarrossel';
 
 export default function HomeScreen({ navigation }) {
   const tabBarHeight = useBottomTabBarHeight();
@@ -231,7 +232,7 @@ export default function HomeScreen({ navigation }) {
           {recomendacoes.error || descobertas.error ? <TouchableOpacity onPress={atualizarParaVoce} accessibilityRole="button" style={styles.recommendationRetry}><Text style={styles.inlineActionText}>Não foi possível carregar todas as informações. Tentar novamente</Text></TouchableOpacity> : null}
           {recomendacoes.consentimentoAtivo === false ? <Text style={styles.recommendationStateText}>Ative as recomendações personalizadas no Perfil para receber sugestões baseadas em evidências.</Text> : null}
           {itensParaVoce.length > 0 ? <View style={styles.recommendationList}>
-            {itensParaVoce.map((item) => item.tipoItem === 'RECOMENDACAO' ? (
+            {itensParaVoce[0].tipoItem === 'RECOMENDACAO' ? <RecomendacoesCarrossel itens={itensParaVoce} renderItem={item => (
               <View key={item.chave} style={styles.recommendationItem}>
                 <Text style={styles.recommendationItemTitle}>{item.titulo}</Text>
                 <Text style={styles.recommendationItemText}>{item.texto}</Text>
@@ -242,7 +243,7 @@ export default function HomeScreen({ navigation }) {
                   <TouchableOpacity accessibilityRole="button" onPress={() => recomendacoes.updateStatus(item.id, 'DESCARTADA')}><Text style={styles.recommendationSecondaryAction}>Dispensar</Text></TouchableOpacity>
                 </View>
               </View>
-            ) : (
+            )} /> : itensParaVoce.map(item => (
               <TouchableOpacity
                 key={item.chave}
                 accessibilityRole="button"

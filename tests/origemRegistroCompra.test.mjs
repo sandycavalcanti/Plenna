@@ -65,7 +65,7 @@ for (const [name, devolucoes, reembolsadoCentavos] of [['sem eventos', 0, 0], ['
   });
 }
 
-test('Sobre sua compra preserva quatro abas na ordem Contexto, Itens, Análise e Histórico', () => {
+test('Sobre sua compra apresenta Itens, Contexto, Análise e Histórico nessa ordem', () => {
   const source = readFileSync(new URL('../src/components/PurchaseComponents/ContextoCompra/index.js', import.meta.url), 'utf8');
-  assert.match(source, /\['Contexto', 'Itens', 'Análise', 'Histórico'\]/);
+  assert.match(source, /\['Itens', 'Contexto', 'Análise', 'Histórico'\]/);
 });

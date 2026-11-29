@@ -2,8 +2,9 @@ import { StyleSheet } from 'react-native';
 import { COLORS } from '../../../constants';
 
 export default StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(35, 24, 48, 0.34)' },
-  sheet: { maxHeight: '92%', borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: COLORS.surface },
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
+  overlay: { flex: 1, backgroundColor: 'rgba(35, 24, 48, 0.5644)' },
+  sheet: { maxHeight: '92%', flexShrink: 1, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: COLORS.surface },
   content: { padding: 20, paddingBottom: 30, gap: 13 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerCopy: { flex: 1, gap: 2 },

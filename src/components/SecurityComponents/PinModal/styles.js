@@ -4,13 +4,15 @@ import { COLORS } from '../../../constants/colors';
 export const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
     backgroundColor: 'rgba(27, 32, 70, 0.35)',
   },
-  keyboardAvoiding: {
-    width: '100%',
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: 24,
     alignItems: 'center',
   },
   card: {

@@ -12,6 +12,11 @@ export const styles = StyleSheet.create({
   heroCard: {
     padding: 5
   },
+  compactLimit: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  compactLimitRing: { width: 106, height: 106, justifyContent: 'center', alignItems: 'center' },
+  compactLimitPercent: { fontSize: 22, fontWeight: '800' },
+  compactLimitLegend: { flex: 1, minWidth: 110, gap: 5 },
+  compactLimitInfo: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
   distributionLayout: {
     flexDirection: 'column',
     alignItems: 'center',

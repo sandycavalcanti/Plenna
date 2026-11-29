@@ -5,6 +5,7 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
@@ -14,7 +15,6 @@ import { styles } from './styles';
 import CustomButton from '../../CustomButton';
 
 const PIN_LENGTH = 6;
-const pinKeyboardBehavior = typeof Platform !== 'undefined' && Platform.OS === 'android' ? 'height' : 'padding';
 
 export default function PinModal({ visible, mode = 'unlock', onSubmit, onCancel, errorMessage = '', busy = false }) {
   const [value, setValue] = useState('');
@@ -123,14 +123,18 @@ export default function PinModal({ visible, mode = 'unlock', onSubmit, onCancel,
       onRequestClose={handleCancel}
       onShow={scheduleFocus}
     >
-      <View style={styles.overlay}>
-        <KeyboardAvoidingView
-          style={styles.keyboardAvoiding}
-          behavior={pinKeyboardBehavior}
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
         >
           <View style={styles.card}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.subtitle}>{subtitle}</Text>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.subtitle}>{subtitle}</Text>
 
             <View style={styles.pinEntry}>
               <TouchableOpacity
@@ -165,8 +169,8 @@ export default function PinModal({ visible, mode = 'unlock', onSubmit, onCancel,
 
             <CustomButton title="Cancelar" variant="secondary" onPress={handleCancel} disabled={busy} style={styles.cancel} />
           </View>
-        </KeyboardAvoidingView>
-      </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

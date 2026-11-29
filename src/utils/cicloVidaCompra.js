@@ -41,7 +41,9 @@ export function saldoReembolso(compra, item, eventos, correctionId) {
   if (total == null) return null;
   const saldoCompra = total - atuais.reduce((n, e) => n + e.dados.valorCentavos, 0);
   if (!item) return Math.max(0, saldoCompra);
-  const tetoItem = item.compra_item_quantidade == null ? null : valorQuantidadeCentavos(item, Number(item.compra_item_quantidade));
+  const tetoItem = item.compra_item_quantidade == null
+    ? compra.compra_email === false ? centavosRegistrados(item.compra_item_valor) : null
+    : valorQuantidadeCentavos(item, Number(item.compra_item_quantidade));
   if (tetoItem == null) return null;
   const pagoItem = atuais.filter(e => e.itemId === item.compra_item_id).reduce((n, e) => n + e.dados.valorCentavos, 0);
   return Math.max(0, Math.min(saldoCompra, tetoItem - pagoItem));

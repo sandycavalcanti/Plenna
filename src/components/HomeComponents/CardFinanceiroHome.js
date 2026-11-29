@@ -56,6 +56,7 @@ export default function CardFinanceiroHome({ dados, loading, error, onRetry, orc
         <MaterialCommunityIcons name="information-outline" size={20} color="#76658A" accessible={false} /><Text style={styles.link}>Entenda as cores</Text><MaterialCommunityIcons name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color="#76658A" accessible={false} />
       </Pressable>
       {expanded && <View style={styles.colorList}>
+        <Text style={styles.note}>Os valores consideram as compras registradas. Veja os reembolsos no Histórico e o saldo disponível em Gerenciar compra.</Text>
         {['VERDE', 'AMARELO', 'LARANJA', 'VERMELHO'].map((color, index) => <View key={color} style={styles.colorRow}>
           <View style={[styles.colorMarker, { backgroundColor: CORES_ORCAMENTO[color] }]} accessible={false} />
           <Text style={styles.colorLabel}>{['Abaixo de 50%', '50% a menos de 75%', '75% a 100%', 'Acima de 100%'][index]}</Text>

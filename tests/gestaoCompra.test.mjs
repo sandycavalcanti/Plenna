@@ -204,15 +204,19 @@ const native = Object.fromEntries(
   ].map((k) => [k, k]),
 );
 native.StyleSheet = { create: (v) => v };
-function sheet({ action, item, fail = false, eventos = [], compra = {}, eventoInicial = null } = {}) {
+function sheet({ action, item, fail = false, eventos = [], compra = {}, eventoInicial = null,
+  resumo, networkAfterWrite = false, conflict = false } = {}) {
   const { storage } = session();
+  const callbacks = [];
+  const history = [...eventos];
   let writes = [],
-    rev = 0;
+    rev = eventos.reduce((latest, event) => Math.max(latest, event.revisao ?? 0), 0),
+    nextOperation = 0;
   const r = createRenderer({
     'react-native': native,
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@expo/vector-icons': { Ionicons: 'Icon' },
-    'expo-crypto': { randomUUID: () => 'op' },
+    'expo-crypto': { randomUUID: () => 'op-' + ++nextOperation },
     '../../api/tokenStorage': { tokenStorage: storage },
     '../CustomButton': { __esModule:true, default:props=>({type:'Pressable',props:{...props,children:[props.title]}}) },
     '../../api/client': {
@@ -223,14 +227,26 @@ function sheet({ action, item, fail = false, eventos = [], compra = {}, eventoIn
             compraId: 1,
             disponivel: true,
             revisao: rev,
-            eventos,
+            eventos: history,
+            resumo,
           },
         }),
         post: async (u, b) => {
           writes.push(b);
           if (fail) throw Error('Network Error');
+          const persisted = history.find(event => event.operacaoId === b.operacaoId);
+          if (persisted) return { data: { ...ack(b).data, evento: persisted } };
+          if (conflict && writes.length === 1) {
+            rev++;
+            throw { response: { status: 409 } };
+          }
           rev++;
-          return ack(b);
+          const response = ack(b);
+          history.push(response.data.evento);
+          if (networkAfterWrite && writes.length === 1) {
+            throw Error('Network Error');
+          }
+          return response;
         },
       },
     },
@@ -246,15 +262,17 @@ function sheet({ action, item, fail = false, eventos = [], compra = {}, eventoIn
       item,
       acaoInicial: action,
       eventoInicial,
-      onClose() {},
-      onSaved() {},
+      onClose() { callbacks.push('close'); r.unmount(); },
+      onSaved() { callbacks.push('saved'); },
     },
   );
   return {
     r,
     writes,
-    press(label) {
-      const n = r.nodes((n) => n.props.onPress && text(n) === (label === 'Confirmar registro' ? {DEVOLUCAO: 'Confirmar devolução', REEMBOLSO: 'Confirmar reembolso', CANCELAMENTO: 'Confirmar cancelamento', CLASSIFICACAO: 'Salvar classificação'}[action] : label.replace(' do registro', '')))[0];
+    history,
+    callbacks,
+    press(label, predicate = () => true) {
+      const n = r.nodes((n) => n.props.onPress && predicate(n) && text(n) === (label === 'Confirmar registro' ? {DEVOLUCAO: 'Registrar devolução', REEMBOLSO: 'Registrar reembolso', CANCELAMENTO: 'Registrar cancelamento', CLASSIFICACAO: 'Salvar classificação'}[action] : label.replace(' do registro', '')))[0];
       assert.ok(n, label);
       n.props.onPress();
     },
@@ -289,12 +307,35 @@ test('salvar correção acrescenta evento com escopo e valor revisado', async ()
 });
 test('reembolso integral usa somente o saldo restante e não envia novo discriminador', async () => {
   const s = sheet({action: 'REEMBOLSO', compra: {compra_valor: '100.00'}, eventos: [{id: 1, tipo: 'REEMBOLSO', dados: {valorCentavos: 2500}}]});
-  await s.r.flush(); s.press('Integral'); await s.r.flush();
+  await s.r.flush();
   assert.equal(s.r.nodes(n => n.props.accessibilityLabel === 'Valor reembolsado')[0].props.value, 'R$ 75,00');
-  s.press('Confirmar reembolso'); await s.r.flush();
+  s.press('Registrar reembolso'); await s.r.flush();
   assert.equal(s.writes[0].valorCentavos, 7500);
   assert.equal(s.writes[0].tipo, 'REEMBOLSO');
   assert.equal(s.writes[0].tipoReembolso, undefined);
+  s.r.unmount();
+});
+test('reembolso de item manual preenche o teto da linha e permite editar para parcial sem quantidade', async () => {
+  const item = { compra_item_id: 9, compra_item_nome: 'Livro', compra_item_quantidade: null, compra_item_valor: '40.00' };
+  const s = sheet({action: 'REEMBOLSO', item, compra: {compra_valor: '100.00', compra_email: false}});
+  const input = () => s.r.nodes(n => n.props.accessibilityLabel === 'Valor reembolsado')[0];
+  await s.r.flush();
+  assert.equal(input().props.value, 'R$ 40,00');
+  input().props.onChangeText('15,00');
+  await s.r.flush();
+  s.press('Registrar reembolso');
+  await s.r.flush();
+  assert.equal(s.writes[0].valorCentavos, 1500);
+  assert.equal(s.writes[0].itemId, 9);
+  assert.equal(s.writes[0].dataEfetiva, null);
+  assert.equal(s.writes[0].quantidade, undefined);
+  s.r.unmount();
+});
+test('preço unitário de item de e-mail sem quantidade não preenche um total presumido', async () => {
+  const item = { compra_item_id: 9, compra_item_quantidade: null, compra_item_valor: '40.00' };
+  const s = sheet({action: 'REEMBOLSO', item, compra: {compra_valor: '100.00', compra_email: true}});
+  await s.r.flush();
+  assert.equal(s.r.nodes(n => n.props.accessibilityLabel === 'Valor reembolsado')[0].props.value, '');
   s.r.unmount();
 });
 
@@ -318,55 +359,22 @@ for (const [label, reason] of [
     assert.equal(s.writes[0].dataEfetiva, null);
     s.r.unmount();
   });
-test('partial item return remains scoped and does not invent a refund', async () => {
-  const s = sheet({ action: 'DEVOLUCAO', item: { compra_item_id: 9 } });
-  await s.r.flush();
-  s.r
-    .nodes((n) => n.props.accessibilityLabel === 'Quantidade do evento')[0]
-    .props.onChangeText('0,5');
-  await s.r.flush();
-  s.press('Confirmar registro');
-  await s.r.flush();
-  assert.equal(s.writes[0].quantidade, 0.5);
-  assert.equal(s.writes[0].itemId, 9);
-  assert.equal(s.writes[0].valorCentavos, undefined);
-  s.r.unmount();
-});
-
-test('última unidade é fixa e uma devolução sem saldo não é enviada', async () => {
-  const item = { compra_item_id: 9, compra_item_nome: 'Livro', compra_item_quantidade: 2, compra_item_valor: '15.00' };
-  const prior = { id: 1, itemId: 9, tipo: 'DEVOLUCAO', dados: { quantidade: 1 } };
-  const s = sheet({ action: 'DEVOLUCAO', item, eventos: [prior] });
-  await s.r.flush();
-  assert.equal(s.r.nodes(n => n.props.accessibilityLabel === 'Quantidade do evento').length, 0);
-  s.press('Confirmar registro');
-  await s.r.flush();
-  assert.equal(s.writes[0].quantidade, 1);
-  assert.equal(s.writes[0].tipo, 'DEVOLUCAO');
-  s.r.unmount();
-  const exhausted = sheet({ action: 'DEVOLUCAO', item, eventos: [{ ...prior, dados: { quantidade: 2 } }] });
-  await exhausted.r.flush();
-  exhausted.press('Confirmar registro');
-  await exhausted.r.flush();
-  assert.equal(exhausted.writes.length, 0);
-  exhausted.r.unmount();
-});
-
-test('seletor inteiro usa um controle e respeita os limites', async () => {
-  const s = sheet({ action: 'DEVOLUCAO', item: { compra_item_id: 9, compra_item_quantidade: 3, compra_item_valor: '10.00' } });
-  await s.r.flush();
-  assert.equal(s.r.nodes(n => n.props.accessibilityLabel === 'Quantidade do evento').length, 0);
-  const plus = () => s.r.nodes(n => n.props.accessibilityLabel === 'Aumentar quantidade')[0];
-  const minus = () => s.r.nodes(n => n.props.accessibilityLabel === 'Diminuir quantidade')[0];
-  assert.equal(minus().props.disabled, true);
-  plus().props.onPress(); await s.r.flush();
-  plus().props.onPress(); await s.r.flush();
-  assert.equal(plus().props.disabled, true);
-  minus().props.onPress(); await s.r.flush();
-  s.press('Confirmar registro'); await s.r.flush();
-  assert.equal(s.writes[0].quantidade, 2);
-  assert.equal(s.writes[0].valorCentavos, undefined);
-  s.r.unmount();
+test('full return sends only the selected item without quantity or refund', async () => {
+  for (const quantidade of [null, 3]) {
+    const item = { compra_item_id: 9, compra_item_nome: 'Livro', compra_item_quantidade: quantidade, compra_item_valor: '10.00' };
+    const s = sheet({ action: 'DEVOLUCAO', item, compra: { tb_compra_item: [item, { compra_item_id: 10 }] } });
+    await s.r.flush();
+    assert.ok(s.r.nodes(n => n.type === 'Text' && n.props.children.includes('Valor do item')).length);
+    assert.equal(s.r.nodes(n => /quantidade/i.test(n.props.accessibilityLabel || '')).length, 0);
+    s.press('Confirmar registro');
+    await s.r.flush();
+    assert.equal(s.writes.length, 1);
+    assert.equal(s.writes[0].tipo, 'DEVOLUCAO');
+    assert.equal(s.writes[0].itemId, 9);
+    assert.equal(Object.hasOwn(s.writes[0], 'quantidade'), false);
+    assert.equal(Object.hasOwn(s.writes[0], 'valorCentavos'), false);
+    s.r.unmount();
+  }
 });
 
 test('máscara permite colar, editar e apagar; bloqueia reembolso além do saldo', async () => {
@@ -399,7 +407,7 @@ test('voltar da exclusão não envia operação e cancelamento não envia valor'
   s.r.unmount();
   const cancel = sheet({ action: 'CANCELAMENTO' });
   await cancel.r.flush();
-  assert.ok(cancel.r.nodes(n => n.type === 'Text' && text(n).includes('A situação do registro permanece Confirmada')).length);
+  assert.equal(cancel.r.nodes(n => n.type === 'Text' && text(n) === 'Compra inteira').length, 0);
   cancel.press('Confirmar registro');
   await cancel.r.flush();
   assert.equal(cancel.writes[0].tipo, 'CANCELAMENTO');
@@ -439,8 +447,92 @@ for (const [label, value] of [
     await s.r.flush();
     assert.equal(s.writes[0].classificacao, value);
     assert.equal(s.writes[0].tipo, 'CLASSIFICACAO');
-    s.r.unmount();
+    assert.equal(s.writes.length, 1);
+    assert.deepEqual(s.callbacks, ['saved', 'close']);
   });
+test('revisão direta preenche a classificação vigente e salva com a revisão esperada', async () => {
+  const s = sheet({ action: 'CLASSIFICACAO', resumo: { classificacao: 'IMPULSIVA' },
+    eventos: [{ id: 5, revisao: 3, tipo: 'CLASSIFICACAO', dados: { classificacao: 'IMPULSIVA' } }] });
+  await s.r.flush();
+  assert.equal(text(s.r.nodes(n => n.props.accessibilityRole === 'radio' && n.props.accessibilityState.checked)[0]), 'Impulsiva');
+  s.press('Não impulsiva');
+  await s.r.flush();
+  s.press('Salvar classificação');
+  await s.r.flush();
+  assert.equal(s.writes.length, 1);
+  assert.equal(s.writes[0].revisaoEsperada, 3);
+  assert.equal(s.writes[0].classificacao, 'NAO_IMPULSIVA');
+  assert.equal(s.writes[0].corrigeEventoId, undefined);
+  assert.deepEqual(s.callbacks, ['saved', 'close']);
+});
+test('gerenciamento aberto explicitamente mantém o menu após classificar', async () => {
+  const s = sheet();
+  const hasMenu = () => s.r.nodes(n => n.props.accessibilityRole === 'header' && text(n) === 'Gerenciar compra').length;
+  await s.r.flush();
+  assert.ok(hasMenu());
+  s.press('Como você considera esta compra?Uma escolha sua, que pode ser revista.');
+  await s.r.flush();
+  s.press('Impulsiva');
+  await s.r.flush();
+  s.press('Salvar classificação');
+  await s.r.flush();
+  assert.equal(s.writes.length, 1);
+  assert.deepEqual(s.callbacks, ['saved']);
+  assert.ok(hasMenu());
+  s.r.unmount();
+});
+test('voltar da classificação direta fecha sem gravar ou atualizar', async () => {
+  const s = sheet({ action: 'CLASSIFICACAO' });
+  await s.r.flush();
+  s.press('Voltar', n => n.props.accessibilityRole === 'button');
+  assert.equal(s.writes.length, 0);
+  assert.deepEqual(s.callbacks, ['close']);
+});
+test('resposta perdida mantém formulário e recuperação fecha sem repetir o POST', async () => {
+  const s = sheet({ action: 'CLASSIFICACAO', networkAfterWrite: true });
+  await s.r.flush();
+  s.press('Impulsiva');
+  await s.r.flush();
+  s.press('Salvar classificação');
+  await s.r.flush();
+  assert.deepEqual(s.callbacks, []);
+  assert.ok(s.r.nodes(n => n.props.accessibilityRole === 'alert').length);
+  s.press('Atualizar histórico');
+  await s.r.flush();
+  assert.equal(s.writes.length, 1);
+  assert.deepEqual(s.callbacks, ['saved', 'close']);
+});
+test('reenviar classificação após resposta perdida preserva a operação e o evento único', async () => {
+  const s = sheet({ action: 'CLASSIFICACAO', networkAfterWrite: true });
+  await s.r.flush();
+  s.press('Impulsiva');
+  await s.r.flush();
+  s.press('Salvar classificação');
+  await s.r.flush();
+  assert.deepEqual(s.callbacks, []);
+  s.press('Salvar classificação');
+  await s.r.flush();
+  assert.equal(s.writes.length, 2);
+  assert.deepEqual(s.writes[0], s.writes[1]);
+  assert.equal(s.history.length, 1);
+  assert.deepEqual(s.callbacks, ['saved', 'close']);
+});
+test('conflito permanece no formulário e a nova tentativa usa nova revisão e operação', async () => {
+  const s = sheet({ action: 'CLASSIFICACAO', conflict: true });
+  await s.r.flush();
+  s.press('Impulsiva');
+  await s.r.flush();
+  s.press('Salvar classificação');
+  await s.r.flush();
+  assert.deepEqual(s.callbacks, []);
+  s.press('Atualizar histórico');
+  await s.r.flush();
+  s.press('Salvar classificação');
+  await s.r.flush();
+  assert.deepEqual(s.writes.map(write => write.revisaoEsperada), [0, 1]);
+  assert.notEqual(s.writes[0].operacaoId, s.writes[1].operacaoId);
+  assert.deepEqual(s.callbacks, ['saved', 'close']);
+});
 test('historical comparison never falls back to current reference', () => {
   const r = createRenderer({
     'react-native': native,

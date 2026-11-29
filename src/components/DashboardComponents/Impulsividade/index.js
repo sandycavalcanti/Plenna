@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { Alert, View, Text, Pressable } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import ProfileCard from '../../ProfileComponents/ProfileCard';
 import AppEmptyState from '../../Common/AppEmptyState';
@@ -146,35 +147,39 @@ export default function Impulsividade({
     }
 
     const progress = (above / total) * 100;
+    const percentage = `${progress.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
     const progressOffset = RING_CIRCUMFERENCE - (progress / 100) * RING_CIRCUMFERENCE;
     const limitColor = corPorProporcao(above, total, 'RISCO');
     return (
       <View style={styles.section}>
         <ProfileCard title={title} variant="dashboard">
-          <View style={styles.heroCard}>
-            <View style={styles.ringWrap}>
-              <View style={styles.ringShell} accessible accessibilityRole="image" accessibilityLabel={`${above} compras acima do limite neste período`}>
-                <Svg width="88%" height="88%" viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`} style={styles.ringSvg}>
-                  <Circle cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS} stroke="#EAE3F7" strokeWidth={RING_STROKE} fill="transparent" />
-                  <Circle cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS} stroke={limitColor} strokeWidth={RING_STROKE} fill="transparent" strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`} strokeDashoffset={progressOffset} strokeLinecap="round" rotation="-90" origin={`${RING_SIZE / 2}, ${RING_SIZE / 2}`} />
-                </Svg>
-                <View style={styles.ringCenter}>
-                  <Text style={[styles.chartPercent, { color: limitColor }]}>{above}</Text>
-                  <Text style={styles.chartCenterLabel}>{centerLabel}</Text>
+          <View style={styles.compactLimit}>
+            <View style={styles.compactLimitRing} accessible accessibilityRole="image" accessibilityLabel={`${percentage} acima do limite`}>
+              <Svg width="100%" height="100%" viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`} style={styles.ringSvg}>
+                <Circle cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS} stroke="#EAE3F7" strokeWidth={RING_STROKE} fill="transparent" />
+                {above > 0 && <Circle cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS} stroke={limitColor} strokeWidth={RING_STROKE} fill="transparent" strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`} strokeDashoffset={progressOffset} strokeLinecap="round" rotation="-90" origin={`${RING_SIZE / 2}, ${RING_SIZE / 2}`} />}
+              </Svg>
+              <View style={styles.ringCenter}>
+                <Text style={[styles.compactLimitPercent, { color: limitColor }]}>{percentage}</Text>
+              </View>
+            </View>
+            <View style={styles.compactLimitLegend}>
+              {[
+                ['acima do limite', above, limitColor],
+                ['dentro do limite', within, DASHBOARD_THEME.colors.navy],
+              ].map(([label, count, color]) => <View key={label} style={styles.distributionLegendItem}>
+                <Text style={styles.limitContextTitle}>{count} {label}</Text>
+                <View style={styles.distributionLegendTrack} accessible={false}>
+                  <View style={[styles.distributionLegendFill, { width: `${(count / total) * 100}%`, backgroundColor: color }]} />
                 </View>
-              </View>
+              </View>)}
+              <Text style={styles.limitContextTotal}>{total} {total === 1 ? 'compra avaliada' : 'compras avaliadas'}</Text>
             </View>
-            <View style={styles.limitContext}>
-              <View style={styles.limitContextHeader}>
-                <Text style={styles.limitContextTitle}>Distribuição do período</Text>
-                <Text style={styles.limitContextTotal}>{total} compras</Text>
-              </View>
-              <View style={styles.limitContextTrack}><View style={[styles.limitContextFill, { width: `${progress}%`, backgroundColor: limitColor }]} /></View>
-              <View style={styles.limitContextLabels}>
-                <Text style={styles.limitContextLabel}>{above} acima do limite</Text>
-                <Text style={styles.limitContextLabel}>{within} dentro do limite</Text>
-              </View>
-            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Como o limite é avaliado?"
+              onPress={() => Alert.alert('Como o limite é avaliado?', 'Considera apenas compras com avaliação de limite registrada. Veja os reembolsos no Histórico e o saldo disponível em Gerenciar compra.', [{ text: 'Fechar' }])}
+              style={styles.compactLimitInfo}>
+              <MaterialCommunityIcons name="information-outline" size={18} color={DASHBOARD_THEME.colors.navy} accessible={false} />
+            </Pressable>
           </View>
         </ProfileCard>
       </View>

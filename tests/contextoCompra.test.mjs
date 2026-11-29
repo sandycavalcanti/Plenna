@@ -285,6 +285,7 @@ function screen({
   etapaInicial = 'responder',
   revisaoInicial,
   items = p().itens,
+  testarClassificacao = false,
 } = {}) {
   let current = initial,
     closed = 0;
@@ -355,16 +356,47 @@ function screen({
   native.StyleSheet = { create: (v) => v };
   native.Alert = { alert: (...args) => alerts.push(args) };
   const get = client.get;
+  const eventos = [];
+  const tokenStorage = {
+    captureSession: async () => ({ id: 1, signal: controller.signal }),
+    assertSession: () => { if (controller.signal.aborted) throw Error('session'); },
+  };
   client.get = async (url) => {
+    if (testarClassificacao && url.endsWith('/eventos')) {
+      return { data: {
+        versaoContrato: 1, compraId: 1, disponivel: true, revisao: eventos.length,
+        eventos: [...eventos], resumo: { classificacao: eventos.at(-1)?.dados.classificacao, itensOcultos: [] },
+      } };
+    }
+    if (testarClassificacao && url.endsWith('/avaliacoes/atual')) {
+      return { data: { versaoContrato: 1, compraId: 1, atualidade: 'VIGENTE',
+        avaliacaoId: 4, criadaEm: '2026-10-30T12:00:00Z', motivos: [],
+        resultado: JSON.parse(readFileSync(new URL('./fixtures/contextualRefinamento.json', import.meta.url), 'utf8')),
+      } };
+    }
     const response = await get(url);
     if (url.endsWith('/perguntas'))
       response.data = { ...response.data, itens: items };
     return response;
   };
+  if (testarClassificacao) client.post = async (_url, body) => {
+    writes.push(body);
+    const evento = { id: eventos.length + 1, revisao: eventos.length + 1,
+      operacaoId: body.operacaoId, tipo: body.tipo, itemId: null, dataEfetiva: body.dataEfetiva,
+      corrigeEventoId: null, anulado: false, dados: { classificacao: body.classificacao } };
+    eventos.push(evento);
+    return { data: { versaoContrato: 1, compraId: 1, persistido: true, evento } };
+  };
   Object.assign(native, nativeOverrides);
   const h = createRenderer({
     'react-native': native,
     'expo-crypto': { randomUUID: () => 'ui-operation' },
+    ...(testarClassificacao ? {
+      '../api/client': { apiClient: client },
+      '../api/tokenStorage': { tokenStorage },
+      '../CustomButton': { __esModule: true,
+        default: ({ title, ...props }) => ({ type: 'Pressable', props: { ...props, children: [title] } }) },
+    } : {}),
     '../../api/client': { apiClient: client },
     '../../api/tokenStorage': {tokenStorage:{captureSession:async()=>({id:1,signal:controller.signal}),assertSession:()=>{if(controller.signal.aborted)throw Error('session');}}},
     '../../../api/client': { apiClient: client },
@@ -404,6 +436,44 @@ function screen({
     client,
     controller,
   };
+}
+
+for (const [etapaInicial, selected] of [['compra', 'Itens'], ['responder', 'Contexto'], ['descobrir', 'Análise']]) {
+  test('Sobre sua compra mantém a aba inicial de ' + etapaInicial, async () => {
+    const s = screen({ etapaInicial });
+    await s.h.flush();
+    const tabs = s.h.nodes(n => n.props.accessibilityRole === 'tab');
+    assert.deepEqual(tabs.map(text), ['Itens', 'Contexto', 'Análise', 'Histórico']);
+    assert.deepEqual(tabs.filter(n => n.props.accessibilityState.selected).map(text), [selected]);
+    s.press('Histórico');
+    await s.h.flush();
+    assert.deepEqual(s.h.nodes(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityState.selected).map(text), ['Histórico']);
+    s.h.unmount();
+  });
+}
+
+for (const tab of ['Análise', 'Contexto']) {
+  test('classificação atualiza e mantém a aba ' + tab + ' sem abrir o menu', async () => {
+    const s = screen({ etapaInicial: 'compra', initial: c({ revisao: 1 }), testarClassificacao: true });
+    await s.h.flush();
+    s.press(tab);
+    await s.h.flush();
+    s.press(tab === 'Análise' ? 'Classificar compra' : 'Como você considera esta compra?');
+    await s.h.flush();
+    s.press('Não impulsiva');
+    await s.h.flush();
+    s.press('Salvar classificação');
+    await s.h.flush();
+    assert.equal(s.writes.length, 1);
+    assert.equal(s.writes[0].classificacao, 'NAO_IMPULSIVA');
+    assert.equal(s.closed(), 0);
+    assert.equal(s.h.nodes(n => n.type === 'Modal').length, 1);
+    assert.ok(s.h.nodes(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityState.selected && text(n) === tab).length);
+    const label = tab === 'Análise' ? 'Sua classificação: Não impulsiva' : 'Não impulsiva';
+    assert.ok(s.h.nodes(n => n.type === 'Text' && text(n) === label).length);
+    if (tab === 'Análise') assert.ok(s.h.nodes(n => n.type === 'Text' && text(n) === 'Revisar classificação').length);
+    s.h.unmount();
+  });
 }
 
 test('resposta apenas em rascunho não oferece exclusão de resposta registrada', async () => {
@@ -798,7 +868,7 @@ test('default entry shows automatic observations before any optional question; a
   );
   s.press('Entender esta análise');
   await s.h.flush();
-  assert.ok(s.h.nodes((n) => n.type === 'Text' && text(n).includes('Sem evidências válidas suficientes')).length);
+  assert.ok(s.h.nodes((n) => n.type === 'Text' && text(n).includes('Ainda há poucas respostas conhecidas')).length);
   assert.equal(
     s.h.nodes((n) => n.props.accessibilityRole === 'radio').length,
     0,
@@ -873,7 +943,7 @@ test('a failed question service never blocks automatic analysis or history explo
   await s.h.flush();
   s.press('Entender esta análise');
   await s.h.flush();
-  assert.ok(s.h.nodes((n) => n.type === 'Text' && text(n).includes('Sem evidências válidas suficientes')).length);
+  assert.ok(s.h.nodes((n) => n.type === 'Text' && text(n).includes('Ainda há poucas respostas conhecidas')).length);
   s.press('Fechar Entender esta análise');
   await s.h.flush();
   s.press('Histórico');

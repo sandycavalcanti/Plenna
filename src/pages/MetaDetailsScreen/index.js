@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -440,21 +440,24 @@ export default function MetaDetailsScreen() {
         error={metaFormError}
       />
       <Modal transparent visible={Boolean(movementForm)} animationType="slide" onRequestClose={() => { if (!submitting) setMovementForm(null); }}>
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <Pressable style={styles.modalOverlay} onPress={() => { if (!submitting) setMovementForm(null); }}>
-            <Pressable style={styles.modalCard} onPress={(event) => event.stopPropagation()}>
-              <Text style={styles.modalTitle}>{movementForm?.tipo === 'RETIRADA' ? 'Retirar valor' : 'Adicionar valor'}</Text>
-              <Text style={styles.modalHint}>Esta é uma reserva simbólica para acompanhar a meta e não representa uma movimentação bancária.</Text>
-              <Text style={styles.inputLabel}>Valor</Text>
-              <TextInput accessibilityLabel="Valor da movimentação" value={movementForm?.valor ?? ''} onChangeText={(valor) => setMovementForm((current) => ({ ...current, valor }))} onBlur={() => setMovementForm((current) => current ? ({ ...current, valor: formatarValorMetaEmEdicao(current.valor) }) : current)} placeholder="Ex.: 150,00" placeholderTextColor={COLORS.dadoUm} keyboardType="decimal-pad" style={styles.input} editable={!submitting && !pendingOperation} autoFocus />
-              {pendingOperation ? <Text style={styles.pendingHint}>Existe uma operação pendente. Se o resultado anterior ficou incerto, este envio reutilizará o mesmo identificador.</Text> : null}
-              {formError ? <Text style={styles.formError}>{formError}</Text> : null}
-              <View style={styles.modalActions}>
-                <CustomButton title="Cancelar" variant="secondary" onPress={() => setMovementForm(null)} disabled={submitting} style={styles.modalActionButton} />
-                <CustomButton title="Confirmar" variant="primary" onPress={submitMovement} loading={submitting} disabled={submitting} style={styles.modalActionButton} />
-              </View>
-            </Pressable>
-          </Pressable>
+        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <Pressable style={styles.modalBackdrop} onPress={() => { if (!submitting) setMovementForm(null); }} />
+          <ScrollView
+            style={styles.modalCard}
+            contentContainerStyle={styles.modalContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            <Text style={styles.modalTitle}>{movementForm?.tipo === 'RETIRADA' ? 'Retirar valor' : 'Adicionar valor'}</Text>
+            <Text style={styles.modalHint}>Esta é uma reserva simbólica para acompanhar a meta e não representa uma movimentação bancária.</Text>
+            <Text style={styles.inputLabel}>Valor</Text>
+            <TextInput accessibilityLabel="Valor da movimentação" value={movementForm?.valor ?? ''} onChangeText={(valor) => setMovementForm((current) => ({ ...current, valor }))} onBlur={() => setMovementForm((current) => current ? ({ ...current, valor: formatarValorMetaEmEdicao(current.valor) }) : current)} placeholder="Ex.: 150,00" placeholderTextColor={COLORS.dadoUm} keyboardType="decimal-pad" style={styles.input} editable={!submitting && !pendingOperation} autoFocus />
+            {pendingOperation ? <Text style={styles.pendingHint}>Existe uma operação pendente. Se o resultado anterior ficou incerto, este envio reutilizará o mesmo identificador.</Text> : null}
+            {formError ? <Text style={styles.formError}>{formError}</Text> : null}
+            <View style={styles.modalActions}>
+              <CustomButton title="Cancelar" variant="secondary" onPress={() => setMovementForm(null)} disabled={submitting} style={styles.modalActionButton} />
+              <CustomButton title="Confirmar" variant="primary" onPress={submitMovement} loading={submitting} disabled={submitting} style={styles.modalActionButton} />
+            </View>
+          </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
