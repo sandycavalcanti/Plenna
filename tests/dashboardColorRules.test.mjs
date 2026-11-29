@@ -67,10 +67,11 @@ test('componentes usam o helper de proporção e as cores fixas das classificaç
   const ProfileCard = ({ title, children }) => React.createElement('ProfileCard', { title }, children);
   const AppEmptyState = (props) => React.createElement('AppEmptyState', props);
   const styles = new Proxy({}, { get: (_, key) => key });
+  let info;
   const Component = new Function(
-    'React', 'View', 'Text', 'Pressable', 'Svg', 'Circle', 'ProfileCard', 'AppEmptyState', 'styles', 'DASHBOARD_THEME', 'distribuicaoClassificacoes', 'corPorProporcao',
+    'React', 'View', 'Text', 'Pressable', 'Svg', 'Circle', 'ProfileCard', 'AppEmptyState', 'styles', 'DASHBOARD_THEME', 'distribuicaoClassificacoes', 'corPorProporcao', 'Alert', 'MaterialCommunityIcons',
     `${code}; return Impulsividade;`,
-  )(React, 'View', 'Text', 'Pressable', 'Svg', 'Circle', ProfileCard, AppEmptyState, styles, { colors: { track: '#EEE8F2' } }, distribuicaoClassificacoes, corPorProporcao);
+  )(React, 'View', 'Text', 'Pressable', 'Svg', 'Circle', ProfileCard, AppEmptyState, styles, { colors: { track: '#EEE8F2' } }, distribuicaoClassificacoes, corPorProporcao, { alert: (...args) => { info = args; } }, 'Icon');
   const nodes = (value) => Array.isArray(value) ? value.flatMap(nodes) : value && typeof value === 'object' ? [value, ...nodes(value.children)] : [];
   const classificationTree = Component({ data: [{ compra_classificacao: 'PENDENTE', quantidade_total: 3 }, { compra_classificacao: 'NAO_IMPULSIVA', quantidade_total: 4 }, { compra_classificacao: 'IMPULSIVA', quantidade_total: 2 }] });
   const strokes = nodes(classificationTree).filter((node) => node.type === 'Circle').map((node) => node.props.stroke);
@@ -81,10 +82,16 @@ test('componentes usam o helper de proporção e as cores fixas das classificaç
   const limitTree = Component({ data: { acima_limite: 2, dentro_limite: 4 }, title: 'Compras acima do limite', centerValueMode: 'quantity', totalKey: 'acima_limite' });
   const limitStroke = nodes(limitTree).find((node) => node.type === 'Circle' && node.props.stroke !== '#EAE3F7')?.props.stroke;
   assert.equal(limitStroke, '#926500');
+  assert.deepEqual(nodes(limitTree).filter(node => node.props?.style?.[0] === 'distributionLegendFill').map(node => Math.round(parseFloat(node.props.style[1].width))), [33, 67]);
 
   const zeroAboveTree = Component({ data: { acima_limite: 0, dentro_limite: 3 }, observedPurchaseCount: 3, title: 'Compras acima do limite', centerValueMode: 'quantity', totalKey: 'acima_limite' });
   assert.equal(nodes(zeroAboveTree).some((node) => node.type === 'AppEmptyState'), false);
-  assert.equal(nodes(zeroAboveTree).some((node) => node.type === 'Text' && node.children?.includes(0)), true);
+  assert.equal(nodes(zeroAboveTree).find(node => node.props?.accessibilityRole === 'image').props.accessibilityLabel, '0% acima do limite');
+  assert.equal(nodes(limitTree).find(node => node.props?.accessibilityRole === 'image').props.accessibilityLabel, '33,3% acima do limite');
+  const all = Component({ data: { acima_limite: 1, dentro_limite: 0 }, totalKey: 'acima_limite' });
+  assert.equal(nodes(all).find(node => node.props?.accessibilityRole === 'image').props.accessibilityLabel, '100% acima do limite');
+  nodes(all).find(node => node.props?.accessibilityLabel === 'Como o limite é avaliado?').props.onPress();
+  assert.equal(info[1], 'Considera apenas compras com avaliação de limite registrada. Veja os reembolsos no Histórico e o saldo disponível em Gerenciar compra.');
 
   const insufficientTree = Component({ data: { acima_limite: 0, dentro_limite: 0 }, observedPurchaseCount: 2, title: 'Compras acima do limite', centerValueMode: 'quantity', totalKey: 'acima_limite' });
   const insufficientState = nodes(insufficientTree).find((node) => node.type === 'AppEmptyState');

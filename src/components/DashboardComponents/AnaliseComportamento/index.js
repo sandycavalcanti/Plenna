@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ActivityIndicator, Pressable } from 'react-native';
+import { View, Text, ActivityIndicator, Alert, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import ProfileCard from '../../ProfileComponents/ProfileCard';
 import AppEmptyState from '../../Common/AppEmptyState';
@@ -67,17 +67,28 @@ export default function AnaliseComportamento({
               }) : '--'}
               </Text>
             </View>
-            <Text style={styles.label}>Compras identificadas</Text>
+            <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit>Compras identificadas</Text>
           </View>
         </View>
 
-        {financeiro.comprasSemValor > 0 && <Text style={styles.note}>{financeiro.comprasSemValor} compra(s) sem valor. Os totais conhecidos podem estar incompletos.</Text>}
+        {financeiro.comprasSemValor > 0 && <Text style={styles.note}>{financeiro.comprasSemValor} {financeiro.comprasSemValor === 1 ? 'compra sem valor informado' : 'compras sem valor informado'}. O total pode estar incompleto.</Text>}
         {frequencia.compras > 0 && <View style={styles.groupSection}>
-            <Text style={styles.sectionHeading}>Suas categorias</Text>
+            <View style={styles.categoryTitleRow}>
+              <Text style={styles.sectionHeading}>Suas categorias</Text>
+              {groups.length > 0 && <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Como os percentuais são calculados?"
+                onPress={() => Alert.alert('Como os percentuais são calculados?', 'Uma compra pode aparecer em mais de uma categoria. Por isso, a soma dos percentuais pode ultrapassar 100%.', [{ text: 'Fechar' }])}
+                style={styles.categoryInfo}
+              >
+                <MaterialCommunityIcons name="information-outline" size={18} color={COLORS.dadoTres} accessible={false} />
+              </Pressable>}
+            </View>
             <Text style={styles.note}>
-              {`${concentration.comprasCategorizadas} de ${frequencia.compras} ${frequencia.compras === 1 ? 'compra com categoria informada' : 'compras têm categoria informada'}.`}
+              {frequencia.compras === 1
+                ? concentration.comprasCategorizadas ? '1 compra categorizada.' : 'Esta compra ainda está sem categoria.'
+                : `${concentration.comprasCategorizadas} de ${frequencia.compras} compras categorizadas.`}
             </Text>
-            {groups.length > 0 && <Text style={styles.note}>Uma compra pode incluir diferentes categorias. Por isso, os percentuais podem somar mais de 100%.</Text>}
             {(categoriesExpanded ? groups : groups.slice(0, 2)).map(group => <Pressable key={group.categoriaId} accessibilityRole="button" accessibilityLabel={`Ver compras da categoria ${labels.get(group.categoriaId) || 'não identificada'}`} disabled={!onCategorySelect} onPress={() => onCategorySelect(group.categoriaId)} style={styles.category}>
                 <View style={styles.categoryHeader}>
                   <Text style={styles.categoryName}>{labels.get(group.categoriaId) || 'Categoria não identificada'}</Text>

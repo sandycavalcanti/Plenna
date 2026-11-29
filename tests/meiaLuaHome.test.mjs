@@ -115,10 +115,12 @@ test('loading, erro, histórico e expansão não retêm o gráfico anterior', ()
   expanded = false;
   let tree = render({ dados: data(50, 'AMARELO') });
   assert.doesNotMatch(text(tree), /Abaixo de 50%/);
+  assert.doesNotMatch(text(tree), /saldo disponível em Gerenciar compra/);
   const toggle = nodes(tree).find((node) => node.type === 'Pressable');
   toggle.props.onPress();
   tree = render({ dados: data(50, 'AMARELO') });
   assert.match(text(tree), /Abaixo de 50%/);
+  assert.match(text(tree), /Os valores consideram as compras registradas\. Veja os reembolsos no Histórico e o saldo disponível em Gerenciar compra\./);
   const markers = nodes(tree).filter((node) => Array.isArray(node.props?.style) && node.props.style.some((style) => style?.width === 14 && style?.height === 12));
   assert.deepEqual(markers.map((node) => node.props.style[1].backgroundColor), ['#267344', '#926500', '#A64C14', '#B32646']);
   assert.ok(nodes(tree).some((node) => node.props.accessibilityRole === 'progressbar'));

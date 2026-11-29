@@ -68,6 +68,8 @@ export const styles = StyleSheet.create({
   groupSection: {
     gap: S.xs
   },
+  categoryTitleRow: { flexDirection: 'row', alignItems: 'center' },
+  categoryInfo: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   category: {
     paddingVertical: S.sm,
     borderTopWidth: 1,

@@ -36,10 +36,10 @@ export default function DescobertasDashboard({
             <Text style={styles.discoveryDescription}>{d.informacao}</Text>
           </View>
         </View>)}
-      <Pressable accessibilityRole="button" accessibilityHint="Abre as compras relacionadas ao período" onPress={onOpen} style={styles.relatedAction}>
+      <Pressable accessibilityRole="button" accessibilityHint="Abre a lista de compras do período selecionado" onPress={onOpen} style={styles.relatedAction}>
         <MaterialCommunityIcons name="arrow-right" size={18} color={COLORS.accent} />
         <Text style={styles.relatedActionText}>
-          Ver compras relacionadas ao período
+          Ver compras do período
         </Text>
       </Pressable>
     </ProfileCard>;
