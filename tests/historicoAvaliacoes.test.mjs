@@ -43,10 +43,44 @@ test('F33: erro, vazio e resposta de outra compra não são confundidos',async()
   }
 });
 
-test('reflexoes reutilizam paginas de avaliacoes sem carregar resultados por linha',async()=>{
+test('reflexoes de servidores legados sao verificadas antes da exibição',async()=>{
   const s=screen(async()=>({versaoContrato:1,compraId:1,avaliacoes:[row(2),row(1)],proximoAntes:null}),'reflexoes');
-  await s.h.flush();assert.equal(s.calls.length,1);assert.match(s.text(),/Nenhuma reflexão registrada/);
+  await s.h.flush();assert.equal(s.calls.length,3);assert.match(s.text(),/A oferta antecipou/);
   assert.doesNotMatch(s.text(),/Fatores considerados/);
   s.h.nodes(n=>n.type==='Pressable'&&n.props.accessibilityState)[0].props.onPress();await s.h.flush();
-  assert.ok(s.calls.some(([url])=>url.endsWith('/avaliacoes/2')));assert.doesNotMatch(s.text(),/Fatores considerados|Planejamento/);assert.match(s.text(),/A oferta antecipou/);assert.equal(s.calls.length,2);s.h.unmount();
+  assert.ok(s.calls.some(([url])=>url.endsWith('/avaliacoes/2')));assert.doesNotMatch(s.text(),/Fatores considerados|Planejamento/);assert.match(s.text(),/A oferta antecipou/);assert.equal(s.calls.length,3);s.h.unmount();
+});
+
+test('reflections skip a complete page with no reflective content', async () => {
+  const explanation = JSON.parse(readFileSync(new URL('./fixtures/avaliacaoExplicacao.json', import.meta.url), 'utf8'));
+  const s = screen(async (_url, config) => ({
+    versaoContrato: 1, compraId: 1,
+    avaliacoes: config.params.antes === undefined
+      ? Array.from({ length: 20 }, (_, i) => ({ ...row(24 - i), explicacao: { ...explanation, reflexao: null } }))
+      : [{ ...row(4), explicacao: explanation }],
+    proximoAntes: config.params.antes === undefined ? 5 : null,
+  }), 'reflexoes');
+  await s.h.flush();
+  assert.deepEqual(s.calls.map(([, options]) => options.params.antes), [undefined, 5]);
+  assert.match(s.text(), /A oferta antecipou/);
+  assert.equal(s.h.nodes(node => node.type === 'Pressable' && node.props.accessibilityState).length, 1);
+  s.h.unmount();
+});
+
+test('equal questions display once while both historical rows can be expanded', async () => {
+  const explanation = JSON.parse(readFileSync(new URL('./fixtures/avaliacaoExplicacao.json', import.meta.url), 'utf8'));
+  const s = screen(async () => ({
+    versaoContrato: 1, compraId: 1,
+    avaliacoes: [{ ...row(2), explicacao: explanation }, { ...row(1), explicacao: explanation }],
+    proximoAntes: null,
+  }), 'reflexoes');
+  await s.h.flush();
+  const buttons = s.h.nodes(node => node.type === 'Pressable' && node.props.accessibilityState);
+  assert.equal(buttons.length, 2);
+  assert.equal(s.text().split('A oferta antecipou').length, 2);
+  buttons[1].props.onPress();
+  await s.h.flush();
+  assert.equal(s.text().split('A oferta antecipou').length, 2);
+  assert.equal(s.h.nodes(node => node.type === 'Pressable' && node.props.accessibilityState?.expanded === true).length, 1);
+  s.h.unmount();
 });

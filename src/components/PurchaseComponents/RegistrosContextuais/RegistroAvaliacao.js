@@ -10,6 +10,7 @@ export default function RegistroAvaliacao({
   row,
   compraId,
   modo,
+  hidePreview,
   expanded,
   onToggle
 }) {
@@ -19,7 +20,7 @@ export default function RegistroAvaliacao({
   });
   const [retry, setRetry] = useState(0);
   const reflections = modo === 'reflexoes';
-  const needsFull = !row.explicacao || !reflections && !row.explicacao.fatoresCompletos;
+  const needsFull = reflections ? !row.explicacao && !row.legacyResult : !row.explicacao?.fatoresCompletos;
   const cached = state.compraId === compraId && state.id === row.avaliacaoId ? state : {
     status: 'idle',
     dados: null
@@ -55,9 +56,13 @@ export default function RegistroAvaliacao({
     };
   }, [expanded, needsFull, compraId, row.avaliacaoId, row.contextoRevisao, row.versaoMotor, row.criadaEm, retry]);
   const available = needsFull ? cached.status === 'ready' : true;
-  const resultado = available ? cached.dados?.resultado : null;
+  const resultado = available ? cached.dados?.resultado ?? row.legacyResult : null;
   const explicacao = needsFull ? cached.dados?.explicacao : row.explicacao;
   const view = apresentarAvaliacaoHistorica(resultado, explicacao);
+  const isCurrent = row.atualidade === 'VIGENTE';
+  const status = reflections
+    ? isCurrent ? 'Da avaliação atual' : 'De avaliação anterior'
+    : isCurrent ? 'Atual' : 'Anterior';
   const missing = available && !resultado && !explicacao;
   const preview = reflections ? view.pergunta ?? view.reflexaoOriginal ?? 'Nenhuma reflexão registrada.' : null;
   const synthesis = view.resultado ?? (!/^As informações declaradas ajudam|^Não há contexto suficiente|^Esta compra não está ativa/.test(view.resumo ?? '') ? view.resumo : null) ?? {
@@ -65,7 +70,7 @@ export default function RegistroAvaliacao({
     DADOS_INSUFICIENTES: 'Contexto insuficiente',
     NAO_AVALIAVEL: 'Compra não disponível para avaliação'
   }[view.estado] ?? 'Sem síntese registrada.';
-  return <RegistroHistorico data={row.criadaEm} estado={row.atualidade === 'VIGENTE' ? 'Atual' : 'Anterior'} statusNote={row.atualidade === 'DESATUALIZADA' ? cached.dados?.motivos.includes('DADOS_UTILIZADOS_ALTERADOS') ? 'Dados alterados' : 'Desatualizada' : undefined} label={reflections ? 'Reflexão registrada' : 'Avaliação registrada'} icone={reflections ? 'chatbubble-outline' : 'analytics-outline'} expanded={expanded} onToggle={onToggle} preview={preview}>
+  return <RegistroHistorico data={row.criadaEm} estado={status} statusNote={row.atualidade === 'DESATUALIZADA' ? cached.dados?.motivos.includes('DADOS_UTILIZADOS_ALTERADOS') ? 'Dados alterados' : 'Desatualizada' : undefined} label={reflections ? view.pergunta ? 'Pergunta do Plenna' : 'Reflexão do Plenna' : 'Avaliação registrada'} icone={reflections ? 'chatbubble-outline' : 'analytics-outline'} expanded={expanded} onToggle={onToggle} preview={hidePreview ? null : preview}>
     {!available && ['idle', 'loading'].includes(cached.status) && <ActivityIndicator accessibilityLabel="Consultando registro histórico" />}
     {!available && ['error', 'conflict', 'session'].includes(cached.status) && <>
       <Text accessibilityRole="alert" style={s.text}>Não foi possível consultar este registro.</Text>
@@ -73,7 +78,8 @@ export default function RegistroAvaliacao({
     </>}
     {missing && <Text style={s.text}>Conteúdo indisponível neste registro.</Text>}
     {available && !missing && (reflections ? <>
-      <View style={s.highlight}><Text style={s.text}>{view.pergunta ?? view.reflexaoOriginal ?? 'Nenhuma reflexão registrada.'}</Text></View>
+      <View style={s.highlight}><Text style={s.title}>{view.pergunta ? 'Pergunta do Plenna' : 'Reflexão do Plenna'}</Text><Text style={s.text}>{preview}</Text></View>
+      {view.pergunta && view.resultado && <Text style={s.text}>{view.resultado}</Text>}
     </> : <>
       <View style={s.highlight}><Text style={s.title}>{synthesis}</Text></View>
       {!!view.fatores.length && <Text style={s.title}>Fatores considerados</Text>}

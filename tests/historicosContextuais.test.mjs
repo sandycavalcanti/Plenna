@@ -58,7 +58,7 @@ function historyScreen({modo='avaliacoes',rows=[meta()],result=saved(4),failDeta
   const storage={captureSession:async()=>({id:1,signal:controller.signal}),assertSession:()=>{if(controller.signal.aborted)throw Error('SESSION');}};
   const h=createRenderer({'../../api/client':{apiClient:client},'../../../api/client':{apiClient:client},'../../api/tokenStorage':{tokenStorage:storage},'../../../api/tokenStorage':{tokenStorage:storage}});
   h.mount(h.load('src/components/PurchaseComponents/HistoricoAvaliacoes.js').default,{compraId:1,revisao:99,modo});
-  const toggle=id=>{const button=h.nodes(n=>n.type==='Pressable'&&n.props.accessibilityLabel?.startsWith(`${modo==='reflexoes'?'Reflexão':'Avaliação'} registrada `))[rows.findIndex(row=>row.avaliacaoId===id)];assert.ok(button);button.props.onPress();};
+  const toggle=id=>{const button=h.nodes(n=>n.type==='Pressable'&&n.props.accessibilityLabel?.startsWith(modo==='reflexoes'?'Pergunta do Plenna ':'Avaliação registrada '))[rows.findIndex(row=>row.avaliacaoId===id)];assert.ok(button);button.props.onPress();};
   return {h,calls,controller,toggle,displayed:()=>h.nodes(n=>n.type==='Text').map(text).join(' '),resolve:()=>resolveDetail?.({data:result})};
 }
 
@@ -77,7 +77,7 @@ test('registro desatualizado expande fielmente, recolhe e reutiliza snapshot som
 test('reflexões da projeção não fazem N+1 nem repetem fatores ou inventam resposta voluntária',async()=>{
   const e=fixture('avaliacaoExplicacao');
   const s=historyScreen({modo:'reflexoes',rows:[meta(4,{atualidade:'VIGENTE',explicacao:{...e,fatores:e.fatores.slice(0,3),fatoresCompletos:false}})]});await s.h.flush();
-  assert.match(s.displayed(),/Atual/);assert.match(s.displayed(),/A oferta antecipou/);
+  assert.match(s.displayed(),/Da avaliação atual/);assert.match(s.displayed(),/A oferta antecipou/);
   assert.doesNotMatch(s.displayed(),/compra não estava planejada|Fatores considerados|Outra opção mais simples/);
   s.toggle(4);await s.h.flush();
   assert.equal(s.calls.length,1);assert.equal(s.displayed().split('A oferta antecipou uma necessidade ou despertou uma vontade nova?').length-1,1);
@@ -88,7 +88,7 @@ test('reflexões da projeção não fazem N+1 nem repetem fatores ou inventam re
 test('reflexão ausente tem estado próprio e não busca dados atuais',async()=>{
   const e={...fixture('avaliacaoExplicacao'),reflexao:null};
   const s=historyScreen({modo:'reflexoes',rows:[meta(4,{explicacao:e})]});await s.h.flush();
-  assert.match(s.displayed(),/Nenhuma reflexão registrada/);s.toggle(4);await s.h.flush();
+  assert.equal(s.h.nodes(n=>n.type==='Pressable'&&n.props.accessibilityState).length,0);
   assert.match(s.displayed(),/Nenhuma reflexão registrada/);assert.equal(s.calls.length,1);s.h.unmount();
 });
 
