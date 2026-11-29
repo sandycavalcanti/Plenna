@@ -69,7 +69,7 @@ export default function MetaFormSheet({
         style={styles.overlay}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <Pressable style={styles.overlay} onPress={() => { if (!disabled) onClose?.(); }}>
+        <Pressable style={styles.backdrop} onPress={() => { if (!disabled) onClose?.(); }}>
           <Pressable style={styles.sheet} onPress={(event) => event.stopPropagation()}>
             <ScrollView
               keyboardShouldPersistTaps="handled"
