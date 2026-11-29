@@ -72,7 +72,7 @@ export default function PanoramaCompras({
   return <View style={s.card}>
     <View style={s.row}><Ionicons name="stats-chart-outline" size={24} color={c.navy} /><View style={s.copy}><Text accessibilityRole="header" style={s.title}>Panorama das compras</Text></View></View>
     {estado}
-    {d && <><View style={s.metrics}><View style={s.metric}><Text style={s.number}>{d.universo}</Text><Text style={s.body}>Compras elegíveis</Text></View><View style={s.metric}><Text style={s.number}>{d.comContexto}</Text><Text style={s.body}>Com contexto válido</Text></View></View>
+    {d && <><View style={s.metrics}><View style={s.metric}><Text style={s.number}>{d.universo}</Text><Text style={s.body}>Compras elegíveis</Text></View><View style={s.metric}><Text style={s.number}>{d.comContexto}</Text><Text style={s.body}>Com respostas de contexto</Text></View></View>
       <Pressable accessibilityRole="button" onPress={explorar} style={s.action}><Text style={s.link}>Explorar análise do período</Text><Ionicons name="chevron-forward" size={20} color={c.navy} /></Pressable></>}
     <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
       <SafeAreaView style={s.screen}><View style={s.header}><Pressable accessibilityRole="button" accessibilityLabel="Fechar análise do período" onPress={() => setOpen(false)} style={s.close}><Ionicons name="arrow-back" size={24} color={c.navy} /></Pressable><Text accessibilityRole="header" style={s.title}>Análise do período</Text></View>

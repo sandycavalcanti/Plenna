@@ -1,6 +1,6 @@
 import { s } from "./DetalhesPeriodo.styles";
 import React, { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { DASHBOARD_THEME } from '../../../constants/dashboardTheme';
 import { getCategoryIcon } from '../PurchaseItem';
@@ -13,6 +13,13 @@ function Titulo({
   children
 }) {
   return <Text accessibilityRole="header" style={s.title}>{children}</Text>;
+}
+function Informacao({ titulo, texto }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={titulo}
+    onPress={() => Alert.alert(titulo, texto, [{ text: 'Fechar' }])}
+    style={s.infoButton}>
+    <Ionicons name="information-circle-outline" size={20} color={c.navy} accessible={false} />
+  </Pressable>;
 }
 function Categoria({
   categoria: v
@@ -38,22 +45,26 @@ export default function DetalhesPeriodo({
   const classificacoes = classificacoesPeriodo(d);
   return <View style={s.container}>
     <Text style={s.period}>{periodoLegivel(filtros)}</Text>
-    <View style={s.summary}><Titulo>Resumo do período</Titulo>
-      <View style={s.tiles}>{[[d.universo, 'Compras elegíveis', 'bag-outline'], [d.comContexto, 'Com contexto', 'checkbox-outline'], [d.comAutopercepcao, 'Com autopercepção', 'person-outline']].map(([n, label, icon]) => <View key={label} style={s.tile}><Ionicons name={icon} size={24} color={c.navy} /><Text style={s.number}>{n}</Text><Text style={s.tileLabel}>{label}</Text></View>)}</View>
+    <View style={s.summary}><View style={s.row}><Titulo>Resumo do período</Titulo>
+      <Informacao titulo="Como estas respostas são contadas?" texto={'Uma resposta de contexto já pode contar. “Não lembro” e “Prefiro não responder”, por si só, ficam fora.\n\nA autopercepção conta quando você responde se sentiu impulso, classifica a compra ou confirma que ela foi impulsiva.'} />
+    </View>
+      <View style={s.tiles}>{[[d.universo, 'Compras elegíveis', 'bag-outline'], [d.comContexto, 'Com respostas de contexto', 'checkbox-outline'], [d.comAutopercepcao, 'Com autopercepção', 'person-outline']].map(([n, label, icon]) => <View key={label} style={s.tile}><Ionicons name={icon} size={24} color={c.navy} /><Text style={s.number}>{n}</Text><Text style={s.tileLabel}>{label}</Text></View>)}</View>
     </View>
     {classificacoes && <View style={s.section}><Titulo>Classificações registradas</Titulo>
       <View accessibilityLabel="Proporções das classificações" style={s.distribution}>{[[classificacoes.impulsivas, '#D90035'], [classificacoes.naoImpulsivas, '#44866C'], [classificacoes.semClassificacao, '#9C99A8']].filter(([n]) => n > 0).map(([n, color]) => <View key={color} style={{flex: n, backgroundColor: color, height: 12}} />)}</View>
       {[[classificacoes.impulsivas, 'Impulsivas', '#D90035'], [classificacoes.naoImpulsivas, 'Não impulsivas', '#44866C'], [classificacoes.semClassificacao, 'Sem classificação', '#9C99A8']].map(([n, label, color]) => <View key={label} style={s.row}><View style={[s.dot, {backgroundColor: color}]} /><Text style={[s.body, s.grow]}>{label}</Text><Text style={s.count}>{n} ({d.universo ? Math.round(n / d.universo * 100) : 0}%)</Text></View>)}
     </View>}
     <View style={s.highlight}><Titulo>Destaque do período</Titulo><Text style={s.body}>{composicao.destaque.observacao}</Text></View>
-    {d.universo > 0 && <View style={s.section}><Titulo>Hábitos de compra</Titulo><Text style={s.caption}>Compras por dia da semana</Text>
+    {d.universo > 0 && <View style={s.section}>
+      <View style={s.row}><Titulo>Registros por dia da semana</Titulo>
+        <Informacao titulo="Que datas aparecem no gráfico?" texto="As datas dos registros podem ser diferentes das datas em que as compras foram realizadas." />
+      </View>
       <View style={s.week}>{dias.map((label, dia) => {
           const n = d.habitos.diasSemana.find(v => v.dia === dia)?.compras ?? 0;
-          return <View key={dia} accessible accessibilityLabel={`${label}: ${n} compras`} style={s.day}><Text style={s.caption}>{n}</Text><View style={s.track}><View style={[s.bar, {
+          return <View key={dia} accessible accessibilityLabel={`${label}: ${n} ${n === 1 ? 'registro' : 'registros'}`} style={s.day}><Text style={s.caption}>{n}</Text><View style={s.track}><View style={[s.bar, {
                 height: `${n / max * 100}%`
               }]} /></View><Text style={s.caption}>{label}</Text></View>;
         })}</View>
-      <Text style={s.caption}>Usa a data registrada na compra, que pode ser a do cadastro manual ou a do e-mail. Cada compra é contabilizada uma única vez.</Text>
       {!!d.habitos.categorias.length && <><Text style={s.caption}>Categorias mais frequentes</Text>{d.habitos.categorias.slice(0, 3).map((v, i) => <Categoria key={`${v.nome}:${i}`} categoria={v} />)}<Text style={s.caption}>Uma compra pode ter várias categorias.</Text></>}
     </View>}
     <ComportamentoPeriodo dados={d.comportamento} />
@@ -68,7 +79,7 @@ export default function DetalhesPeriodo({
       expanded: metodo
     }} onPress={() => setMetodo(v => !v)} style={s.toggle}><Text style={s.strong}>Sobre os dados deste período</Text><Ionicons name={metodo ? 'chevron-up' : 'chevron-down'} size={18} color={c.navy} /></Pressable>
     {metodo && <View style={s.detail}>
-      <Text style={s.caption}>Consideramos suas compras confirmadas no período. Compras canceladas, ocultas ou com itens marcados como pessoais ficam de fora.</Text>
+      <Text style={s.caption}>Consideramos suas compras confirmadas no período. Compras canceladas ou indisponíveis para análise ficam de fora.</Text>
       <Text style={s.caption}>Usamos suas classificações e respostas voluntárias atuais, que podem ter mudado desde a compra.</Text>
       <Text style={s.caption}>As análises ajudam você a refletir sobre seus hábitos de consumo, sem finalidade de diagnóstico. Só comparamos períodos quando há dados suficientes.</Text>
     </View>}

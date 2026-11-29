@@ -51,13 +51,24 @@ test('contrato inválido não vira vazio ou contagem antiga',async()=>{
 test('apresentação compacta distingue vínculo registrado de previsão e explica indisponibilidade',async()=>{
   const h=createRenderer();h.mount(h.load('src/components/PurchaseComponents/PanoramaCompras/ComportamentoPeriodo.js').default,{dados:comportamento()});await h.flush();
   const shown=()=>h.nodes(n=>n.type==='Text').map(text).join(' ');
-  assert.match(shown(),/2 compras com vínculo de recorrência registrado/);assert.match(shown(),/cobertura suficiente/);assert.doesNotMatch(shown(),/score|impulsiv|assinatura|previsão|tendência|TOTAL|R\$/i);
-  const zero=comportamento();zero.recorrencias.comprasVinculadas=zero.recorrencias.vinculosDistintos=0;zero.comparacao.motivos=['COMPARACAO_APENAS_PARA_MES'];h.update({dados:zero});await h.flush();assert.match(shown(),/Nenhuma compra deste período tem vínculo/);assert.match(shown(),/apenas para meses/);
+  assert.match(shown(),/2 compras vinculadas a 1 recorrência/);
+  assert.doesNotMatch(shown(),/Comparação entre períodos|cobertura suficiente|score|impulsiv|previsão|tendência|TOTAL|R\$/i);
+  const zero=comportamento();zero.recorrencias.comprasVinculadas=zero.recorrencias.vinculosDistintos=0;
+  h.update({dados:zero});await h.flush();
+  assert.doesNotMatch(shown(),/Vínculos registrados|Nenhuma compra.*vínculo|Duas mensalidades/);
+  assert.doesNotMatch(shown(),/Comparação entre períodos|cobertura suficiente/);
+  assert.equal(h.nodes(n=>n.type==='View').length,0);
+  const single=comportamento();single.recorrencias.comprasVinculadas=single.recorrencias.vinculosDistintos=1;
+  h.update({dados:single});await h.flush();
+  assert.match(shown(),/1 compra vinculada a 1 recorrência/);
+  h.update({dados:zero});await h.flush();assert.doesNotMatch(shown(),/Vínculos registrados/);
   h.update({dados:undefined});await h.flush();assert.equal(h.nodes(n=>n.type==='Text').length,0);h.unmount();
 });
-test('intervalos e mediana por compra mantêm meio centavo sem arredondar para outro valor',async()=>{
-  const h=createRenderer();h.mount(h.load('src/components/PurchaseComponents/PanoramaCompras/ComportamentoPeriodo.js').default,{dados:disponivel()});await h.flush();
+test('comparação disponível sem vínculos preserva intervalos e medianas com meio centavo',async()=>{
+  const dados=disponivel();dados.recorrencias.comprasVinculadas=dados.recorrencias.vinculosDistintos=0;
+  const h=createRenderer();h.mount(h.load('src/components/PurchaseComponents/PanoramaCompras/ComportamentoPeriodo.js').default,{dados});await h.flush();
   const shown=h.nodes(n=>n.type==='Text').map(text).join(' ');
+  assert.doesNotMatch(shown,/Vínculos registrados/);
   assert.match(shown,/1 compra a mais/);assert.match(shown,/01\/09\/2026 a 30\/09\/2026/);assert.match(shown,/01\/10\/2026 a 30\/10\/2026/);
-  assert.match(shown,/0,015/);assert.match(shown,/0,035/);assert.match(shown,/não é gasto mensal/);h.unmount();
+  assert.match(shown,/0,015/);assert.match(shown,/0,035/);assert.match(shown,/valor central/);h.unmount();
 });
