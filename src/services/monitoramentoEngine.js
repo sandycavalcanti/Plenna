@@ -57,11 +57,24 @@ export function createMonitoringEngine(d) {
       if (reply.schemaVersion !== 3 || reply.timezone !== d.timezone() || !Array.isArray(reply.windows) || !Array.isArray(reply.catalog) || reply.windows.length > 3 || reply.catalog.length > 30) throw new Error('INVALID_PREPARATION');
       await d.remember(identity, reply, session);
       guard();
-      if (!reply.windows.length) return {
+      // Android only exposes events up to its local clock. Keep the collected
+      // interval inside the server window and preserve previously stored coverage.
+      const deviceNow = (d.now ?? Date.now)();
+      const windows = reply.windows.flatMap(window => {
+        const serverEnd = Date.parse(window.end);
+        const start = Date.parse(window.start);
+        if (!Number.isFinite(start) || !Number.isFinite(serverEnd) || serverEnd <= start) throw new Error('INVALID_PREPARATION');
+        const end = Math.min(serverEnd, deviceNow);
+        if (end <= start || reply.previous.some(previous =>
+          previous.localDate === window.localDate && previous.interval && Date.parse(previous.interval.end) > end
+        )) return [];
+        return [end === serverEnd ? window : { ...window, end: new Date(end).toISOString() }];
+      });
+      if (!windows.length) return {
         schemaVersion: 3,
         reason: 'NO_ELIGIBLE_INTERVAL'
       };
-      const native = await d.collect(reply.windows.map(w => ({
+      const native = await d.collect(windows.map(w => ({
         start: Date.parse(w.start),
         end: Date.parse(w.end)
       })), reply.catalog.map(p => p.packageId), Date.parse(reply.eligibleFrom), reply.detailedAccessAllowed === true);
@@ -69,10 +82,10 @@ export function createMonitoringEngine(d) {
       if (!(await d.permission())) throw new Error('USAGE_ACCESS_REQUIRED');
       guard();
       if (d.timezone() !== reply.timezone) throw new Error('TIMEZONE_VALIDATION_REQUIRED');
-      if (!Array.isArray(native) || native.length !== reply.windows.length) throw new Error('INVALID_NATIVE_RESPONSE');
+      if (!Array.isArray(native) || native.length !== windows.length) throw new Error('INVALID_NATIVE_RESPONSE');
       const observations = [];
-      for (let i = 0; i < reply.windows.length; i++) {
-        const w = reply.windows[i],
+      for (let i = 0; i < windows.length; i++) {
+        const w = windows[i],
           result = native[i];
         if (!['AVAILABLE', 'UNAVAILABLE'].includes(result?.sourceStatus)) throw new Error('INVALID_NATIVE_RESPONSE');
         if (result.sourceStatus === 'AVAILABLE' && result.collectorVersion !== 4) throw new Error('RF017_COLLECTOR_4_NATIVE_REQUIRED');

@@ -9,6 +9,33 @@ function fixture(){
   return {d,state,reply,engine:createMonitoringEngine(d),control};
 }
 test('current engine produces typed observations and coalesces simultaneous foreground runs',async()=>{const h=fixture();await Promise.all([h.engine.run(),h.engine.run()]);assert.equal(h.state.queries,1);assert.equal(h.state.sent.length,1);assert.equal(h.state.sent[0].observations[0].durationMs,600000);});
+test('RF017 respects the device and server clocks without delaying collection', async () => {
+  for (const offset of [-400, 400]) {
+    const h = fixture();
+    const serverEnd = Date.parse(h.reply.windows[0].end);
+    h.d.now = () => serverEnd + offset;
+    const collect = h.d.collect;
+    let nativeEnd;
+    h.d.collect = (windows, ...args) => {
+      nativeEnd = windows[0].end;
+      return collect(windows, ...args);
+    };
+    await h.engine.run();
+    assert.equal(nativeEnd, serverEnd + Math.min(offset, 0));
+    assert.equal(Date.parse(h.state.sent[0].observations[0].interval.end), nativeEnd);
+  }
+});
+test('RF017 waits for a usable window when device time precedes activation or saved coverage', async () => {
+  const h = fixture();
+  const { localDate, start, end } = h.reply.windows[0];
+  h.d.now = () => Date.parse(start) - 400;
+  assert.equal((await h.engine.run()).reason, 'NO_ELIGIBLE_INTERVAL');
+  h.reply.previous = [{ localDate, packageId: 'com.zzkko', interval: { start, end } }];
+  h.d.now = () => Date.parse(end) - 400;
+  assert.equal((await h.engine.run()).reason, 'NO_ELIGIBLE_INTERVAL');
+  assert.equal(h.state.queries, 0);
+  assert.equal(h.state.sent.length, 0);
+});
 test('lost response retries the exact bounded batch',async()=>{const h=fixture();h.state.fail=true;await h.engine.run();assert.equal(h.state.sent.length,2);assert.deepEqual(h.state.sent[0],h.state.sent[1]);});
 test('background and logout discard results and cancel native work',async()=>{const h=fixture();h.state.onCollect=()=>{h.state.active=false;h.engine.stop();};await assert.rejects(h.engine.run(),/CANCELLED/);assert.equal(h.state.sent.length,0);assert.ok(h.state.cancelled>0);const l=fixture();l.state.onCollect=()=>l.control.abort();await assert.rejects(l.engine.run(),/INVALIDATED|CANCELLED/);assert.equal(l.state.sent.length,0);});
 test('aggregate-only authorization does not request or send detailed accesses',async()=>{const h=fixture();h.state.detail=false;await h.engine.run();assert.equal(h.state.nativeDetailed,false);assert.deepEqual(h.state.sent[0].observations[0].accesses,[]);});

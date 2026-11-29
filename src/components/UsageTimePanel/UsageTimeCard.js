@@ -20,6 +20,7 @@ export default function UsageTimeCard({
   onSettings,
   onDetails,
   onResume,
+  activationLabel,
   resumeBusy,
   resumeMessage
 }) {
@@ -89,7 +90,7 @@ export default function UsageTimeCard({
         {compact && onDetails && <Pressable style={styles.details} accessibilityRole="button" accessibilityLabel="Ver detalhes do tempo em aplicativos no Dashboard" onPress={onDetails}><Text style={styles.actionText}>Ver detalhes</Text><MaterialCommunityIcons name="chevron-right" size={20} color={DASHBOARD_THEME.colors.navy} /></Pressable>}
       </View>}
       {resumeMessage && <Text style={styles.status} accessibilityLiveRegion="polite">{resumeMessage}</Text>}
-      {!paused && state?.action && action && <Pressable style={styles.action} accessibilityRole="button" disabled={state.action === 'RESUME' && resumeBusy} onPress={action}><Text style={styles.actionText}>{state.action === 'PROFILE' ? 'Ver no Perfil' : state.action === 'RESUME' ? resumeBusy ? 'Confirmando…' : 'Retomar monitoramento' : 'Tentar novamente'}</Text></Pressable>}
+      {!paused && state?.action && action && <Pressable style={styles.action} accessibilityRole="button" disabled={state.action === 'RESUME' && resumeBusy} onPress={action}><Text style={styles.actionText}>{state.action === 'PROFILE' ? 'Ver no Perfil' : state.action === 'RESUME' ? resumeBusy ? 'Confirmando…' : activationLabel : 'Tentar novamente'}</Text></Pressable>}
     </ProfileCard>
   </View>;
 }

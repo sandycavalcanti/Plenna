@@ -36,6 +36,21 @@ test('Dashboard shows app distribution, never a daily technical timeline',()=>{
   assert.equal(r.nodes(n=>n.props?.testID==='usage-app-bar').length,1);
   assert.doesNotMatch(r.text(),/Fontes|Evolu|Entradas|qualidade/);r.unmount();
 });
+test('Home and Dashboard preserve measured time alongside zero readings in a partial day', () => {
+  const data = fixture();
+  data.observations = [
+    { ...data.observations[1], applications: [{ packageId: 'com.zzkko', durationMs: 73982, durationSeconds: 73 }] },
+    { ...data.observations[1], associationId: 'resumed', applications: [{ packageId: 'com.zzkko', durationMs: 0, durationSeconds: 0 }] },
+  ];
+  data.summary.totalRegisteredMs = 73982;
+  data.summary.sourceTotals.v2RegisteredMs = 73982;
+  for (const compact of [true, false]) {
+    const r = panel({ data }, { compact });
+    assert.match(r.text(), /1 min/);
+    assert.doesNotMatch(r.text(), /Não foi possível calcular|0 min/);
+    r.unmount();
+  }
+});
 
 test('history value remains visible after a read failure, with a single failure message',()=>{
   const r=panel({data:fixture(),readError:true});assert.match(r.text(),/1 min/);
@@ -47,15 +62,18 @@ test('absent history never claims a previous value was preserved',()=>{
   assert.doesNotMatch(r.text(),/preservado|registros sincronizados/);r.unmount();
 });
 
-test('Dashboard requests explicit confirmation, refreshes in place and routes missing permission to Profile',async()=>{
+for (const previouslyActivated of [false, true]) test(`Dashboard confirms activation with previous history: ${previouslyActivated}`,async()=>{
   const calls=[];
   const abort=new AbortController(),session={id:7,signal:abort.signal};
   let status='READY';
   const r=panel({monitoring:'ACTIVATION_REQUIRED',refresh:()=>calls.push('refresh')},{onSettings:()=>calls.push('settings')},{
+    '../../api/tokenStorage':{tokenStorage:{captureSession:async()=>session}},
+    '../../services/usageMonitoringService':{hasPreviouslyActivatedUsageMonitoring:async captured=>{assert.equal(captured,session);return previouslyActivated;}},
     '../api/tokenStorage':{tokenStorage:{captureSession:async()=>session,assertSession:id=>assert.equal(id,7)}},
     '../services/usageMonitoringService':{activateUsageMonitoring:async captured=>{assert.equal(captured,session);calls.push('activate');return status;}},
   });
-  assert.match(r.text(),/Retomar monitoramento/);
+  await r.flush();
+  assert.match(r.text(),previouslyActivated ? /Retomar monitoramento/ : /Concluir ativação/);
   const open=()=>r.nodes(n=>n.type==='Pressable')[0].props.onPress();
   await open();assert.deepEqual(calls,[]);assert.equal(r.alerts[0][2][0].text,'Cancelar');
   await r.alerts[0][2][1].onPress();assert.deepEqual(calls,['activate','refresh']);

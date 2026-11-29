@@ -249,7 +249,7 @@ export function usageCardState(period, data, metrics, compact) {
   const messages = {
     DISABLED: 'Monitoramento desativado.',
     PERMISSION: 'Permita o acesso no Android para atualizar os registros.',
-    ACTIVATION: compact ? 'Conclua a ativação no Perfil.' : 'Confirme a retomada para atualizar os registros.',
+    ACTIVATION: compact ? 'Conclua a ativação no Perfil.' : 'Confirme para atualizar os registros neste aparelho.',
     SERVICE_UNAVAILABLE: 'Tempo em aplicativos indisponível no momento.',
     STATUS_UNAVAILABLE: 'Não foi possível verificar o monitoramento.',
     SOURCE_UNAVAILABLE: 'Os registros estão temporariamente indisponíveis.',
