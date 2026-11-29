@@ -668,6 +668,7 @@ export default function Permissions({ data }) {
       if (!sessao) return;
       validarSessao(sessao);
       setPersonalizationActionLoading(true);
+      setMemoryError('');
       await registrarConsentimento('IA_PERSONALIZACAO', value, {
         usageMonitoringSessionId: sessao.id,
         signal: sessao.signal
@@ -677,10 +678,12 @@ export default function Permissions({ data }) {
     } catch (error) {
       logErroPermissoes(error, 'POST', '/consentimento', 'registrar_IA_PERSONALIZACAO');
       if (!sessao) {
-        setMemoryError('Nao foi possivel alterar as recomendacoes personalizadas.');
+        setMemoryError('Entre novamente para alterar as recomendações personalizadas.');
         return;
       }
-      if (montado.current && !sessao.signal.aborted) setMemoryError('Não foi possível alterar as recomendações personalizadas.');
+      if (montado.current && !sessao.signal.aborted) setMemoryError(error?.response?.status === 404
+        ? 'As recomendações personalizadas estão indisponíveis neste ambiente.'
+        : 'Não foi possível salvar sua preferência. Tente novamente.');
     } finally {
       alterandoPersonalizacao.current = false;
       setPersonalizationActionLoading(false);
