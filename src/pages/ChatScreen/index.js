@@ -27,6 +27,8 @@ import {
   reconcileOptimisticMessage,
   resolveChatRoute,
   resolveEffectiveHistoryId,
+  formatChatDateSeparator,
+  shouldShowChatDateSeparator,
 } from './chatState';
 import { styles } from './styles';
 
@@ -47,6 +49,14 @@ function ChatMessage({ item }) {
           {formatMessageTime(item.mensagem_data_criacao)}
         </Text>
       </View>
+    </View>
+  );
+}
+
+function ChatDateSeparator({ value }) {
+  return (
+    <View style={styles.dateSeparator} accessibilityRole="text">
+      <Text style={styles.dateSeparatorText}>{formatChatDateSeparator(value)}</Text>
     </View>
   );
 }
@@ -361,7 +371,14 @@ export default function ChatScreen({ navigation }) {
             ref={listRef}
             data={messages}
             keyExtractor={(item) => String(item.mensagem_id)}
-            renderItem={({ item }) => <ChatMessage item={item} />}
+            renderItem={({ item, index }) => (
+              <React.Fragment key={String(item.mensagem_id)}>
+                {shouldShowChatDateSeparator(item, messages[index - 1]) ? (
+                  <ChatDateSeparator value={item.mensagem_data_criacao} />
+                ) : null}
+                <ChatMessage item={item} />
+              </React.Fragment>
+            )}
             style={styles.list}
             contentContainerStyle={[styles.messages, !messages.length && styles.emptyMessages]}
             showsVerticalScrollIndicator={false}

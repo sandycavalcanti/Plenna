@@ -51,6 +51,45 @@ export function createChatSessionId() {
   return `${Date.now()}-${chatSessionSequence}`;
 }
 
+function asValidChatDate(value) {
+  const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function chatLocalDateKey(value) {
+  const date = asValidChatDate(value);
+  if (!date) return null;
+
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part, index) => (index === 0 ? String(part) : String(part).padStart(2, '0')))
+    .join('-');
+}
+
+export function shouldShowChatDateSeparator(currentMessage, previousMessage) {
+  if (!previousMessage) return true;
+  return chatLocalDateKey(currentMessage?.mensagem_data_criacao)
+    !== chatLocalDateKey(previousMessage?.mensagem_data_criacao);
+}
+
+export function formatChatDateSeparator(value, now = new Date()) {
+  const date = asValidChatDate(value);
+  if (!date) return 'Data indisponível';
+
+  const todayKey = chatLocalDateKey(now);
+  const yesterday = asValidChatDate(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const dateKey = chatLocalDateKey(date);
+
+  if (dateKey === todayKey) return 'Hoje';
+  if (dateKey === chatLocalDateKey(yesterday)) return 'Ontem';
+
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+}
+
 export function isCurrentChatRequest({
   mounted,
   activeHistoryId,

@@ -70,6 +70,20 @@ export const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 18,
   },
+  dateSeparator: {
+    alignSelf: 'center',
+    marginTop: 2,
+    marginBottom: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 12,
+    backgroundColor: 'rgba(131, 111, 226, 0.12)',
+  },
+  dateSeparatorText: {
+    color: COLORS.chatDestinatarioNome,
+    fontSize: 11,
+    fontWeight: '600',
+  },
   emptyMessages: {
     justifyContent: 'center',
   },

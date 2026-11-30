@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 
+process.env.TZ = 'America/Sao_Paulo';
+
 const source = await readFile(new URL('../src/pages/ChatScreen/chatState.js', import.meta.url), 'utf8');
 const screenSource = await readFile(new URL('../src/pages/ChatScreen/index.js', import.meta.url), 'utf8');
 const chatStylesSource = await readFile(new URL('../src/pages/ChatScreen/styles.js', import.meta.url), 'utf8');
@@ -26,11 +28,13 @@ const {
   canComposeChat,
   composerBlockedAfterReconciliation,
   createOptimisticUserMessage,
+  formatChatDateSeparator,
   isCurrentChatRequest,
   mergeChatMessages,
   reconcileOptimisticMessage,
   resolveChatRoute,
   resolveEffectiveHistoryId,
+  shouldShowChatDateSeparator,
 } = module.namespace;
 const { parseMarkdownBlocks, parseMarkdownInline } = markdownModule.namespace;
 
@@ -177,6 +181,35 @@ test('sessao nova impede que o ID criado por uma conversa anterior atravesse a t
     createdHistorySessionId: 'sessao-antiga',
     chatSessionId: null,
   }), 99);
+});
+
+test('separadores agrupam mensagens pelo dia local e atualizam em mudanças de dia, mês e ano', () => {
+  const now = new Date('2026-11-30T15:00:00-03:00');
+  const today = { mensagem_data_criacao: '2026-11-30T10:00:00-03:00' };
+  const sameDay = { mensagem_data_criacao: '2026-11-30T23:59:00-03:00' };
+  const yesterday = { mensagem_data_criacao: '2026-11-29T23:59:00-03:00' };
+  const previousMonth = { mensagem_data_criacao: '2026-10-31T23:59:00-03:00' };
+  const previousYear = { mensagem_data_criacao: '2025-11-30T23:59:00-03:00' };
+
+  assert.equal(formatChatDateSeparator(today.mensagem_data_criacao, now), 'Hoje');
+  assert.equal(formatChatDateSeparator(yesterday.mensagem_data_criacao, now), 'Ontem');
+  assert.equal(formatChatDateSeparator(previousMonth.mensagem_data_criacao, now), '31 de outubro de 2026');
+  assert.equal(formatChatDateSeparator(previousYear.mensagem_data_criacao, now), '30 de novembro de 2025');
+  assert.equal(shouldShowChatDateSeparator(today, undefined), true);
+  assert.equal(shouldShowChatDateSeparator(sameDay, today), false);
+  assert.equal(shouldShowChatDateSeparator(yesterday, sameDay), true);
+  assert.equal(shouldShowChatDateSeparator(previousMonth, yesterday), true);
+  assert.equal(shouldShowChatDateSeparator(previousYear, previousMonth), true);
+});
+
+test('separadores respeitam a virada local de meia-noite, independentemente do offset UTC', () => {
+  const now = new Date('2026-11-30T00:05:00-03:00');
+  const beforeMidnight = { mensagem_data_criacao: '2026-11-29T23:59:59-03:00' };
+  const afterMidnight = { mensagem_data_criacao: '2026-11-30T00:00:01-03:00' };
+
+  assert.equal(shouldShowChatDateSeparator(afterMidnight, beforeMidnight), true);
+  assert.equal(formatChatDateSeparator(afterMidnight.mensagem_data_criacao, now), 'Hoje');
+  assert.equal(formatChatDateSeparator(beforeMidnight.mensagem_data_criacao, now), 'Ontem');
 });
 
 test('guards impedem resposta tardia após troca de conversa ou invalidação da requisição', () => {
