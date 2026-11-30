@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { styles } from './styles';
+import { createChatSessionId } from '../ChatScreen/chatState';
 import CardFinanceiroHome from '../../components/HomeComponents/CardFinanceiroHome';
 import MetasHome from '../../components/HomeComponents/MetasHome';
 import { useMetasHome } from '../../hooks/useMetasHome';
@@ -141,7 +142,7 @@ export default function HomeScreen({ navigation }) {
     } catch {
       // O texto do card permanece disponível.
     }
-    navigation.navigate('Chat', { mode: 'new', recommendationContext: contexto.slice(0, 800) });
+    navigation.navigate('Chat', { mode: 'new', chatSessionId: createChatSessionId(), recommendationContext: contexto.slice(0, 800) });
   }, [navigation, recomendacoes]);
 
   return (

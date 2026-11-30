@@ -26,6 +26,7 @@ import {
   mergeChatMessages,
   reconcileOptimisticMessage,
   resolveChatRoute,
+  resolveEffectiveHistoryId,
 } from './chatState';
 import { styles } from './styles';
 
@@ -114,7 +115,7 @@ function AssistantTypingIndicator() {
 export default function ChatScreen({ navigation }) {
   const route = useRoute();
   const insets = useSafeAreaInsets();
-  const { isNewConversation, routeHistoricoId } = resolveChatRoute(route.params);
+  const { isNewConversation, routeHistoricoId, chatSessionId } = resolveChatRoute(route.params);
   const listRef = useRef(null);
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
@@ -125,6 +126,7 @@ export default function ChatScreen({ navigation }) {
 
   const [history, setHistory] = useState(null);
   const [createdHistoryId, setCreatedHistoryId] = useState(null);
+  const [createdHistorySessionId, setCreatedHistorySessionId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [draftMessage, setDraftMessage] = useState('');
   const [composerHeight, setComposerHeight] = useState(44);
@@ -133,7 +135,13 @@ export default function ChatScreen({ navigation }) {
   const [assistantLoading, setAssistantLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState(null);
   const [composerBlockedByError, setComposerBlockedByError] = useState(false);
-  const historicoId = isNewConversation ? createdHistoryId : routeHistoricoId ?? createdHistoryId;
+  const historicoId = resolveEffectiveHistoryId({
+    isNewConversation,
+    routeHistoricoId,
+    createdHistoryId,
+    createdHistorySessionId,
+    chatSessionId,
+  });
   const historyToLoadId = isNewConversation ? null : routeHistoricoId;
   const conversationKey = historicoId == null ? 'new' : String(historicoId);
   useEffect(() => {
@@ -153,6 +161,7 @@ export default function ChatScreen({ navigation }) {
       setHistory(null);
       setMessages([]);
       setCreatedHistoryId(null);
+      setCreatedHistorySessionId(null);
       setComposerBlockedByError(false);
       setErrorMessage(null);
       return;
@@ -184,7 +193,7 @@ export default function ChatScreen({ navigation }) {
     } finally {
       if (mountedRef.current && requestId === requestIdRef.current) setLoadingMessages(false);
     }
-  }, [historyToLoadId]);
+  }, [chatSessionId, historyToLoadId]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -252,7 +261,10 @@ export default function ChatScreen({ navigation }) {
         : await sendMessage(conversationId, texto);
       if (!isCurrentRequest()) return;
 
-      if (result?.historico?.historico_id) setCreatedHistoryId(result.historico.historico_id);
+      if (result?.historico?.historico_id) {
+        setCreatedHistoryId(result.historico.historico_id);
+        setCreatedHistorySessionId(chatSessionId);
+      }
       if (result?.historico) setHistory(result.historico);
       setMessages((currentMessages) => reconcileOptimisticMessage(
         currentMessages,
@@ -296,7 +308,7 @@ export default function ChatScreen({ navigation }) {
     } finally {
       if (isCurrentRequest()) setSending(false);
     }
-  }, [canCompose, conversationKey, draftMessage, historicoId]);
+  }, [canCompose, chatSessionId, conversationKey, draftMessage, historicoId]);
 
   const composerCounter = useMemo(() => `${draftMessage.length}/${CHAT_MAX_MESSAGE_CHARS}`, [draftMessage.length]);
 

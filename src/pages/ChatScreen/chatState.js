@@ -27,7 +27,28 @@ export function resolveChatRoute(params = {}) {
   return {
     isNewConversation,
     routeHistoricoId: isNewConversation ? null : params?.historicoId ?? null,
+    chatSessionId: isNewConversation ? String(params?.chatSessionId ?? '') : null,
   };
+}
+
+export function resolveEffectiveHistoryId({
+  isNewConversation,
+  routeHistoricoId,
+  createdHistoryId,
+  createdHistorySessionId,
+  chatSessionId,
+}) {
+  if (!isNewConversation) return routeHistoricoId ?? null;
+  return createdHistorySessionId && createdHistorySessionId === chatSessionId
+    ? createdHistoryId
+    : null;
+}
+
+let chatSessionSequence = 0;
+
+export function createChatSessionId() {
+  chatSessionSequence += 1;
+  return `${Date.now()}-${chatSessionSequence}`;
 }
 
 export function isCurrentChatRequest({

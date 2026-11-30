@@ -30,6 +30,7 @@ const {
   mergeChatMessages,
   reconcileOptimisticMessage,
   resolveChatRoute,
+  resolveEffectiveHistoryId,
 } = module.namespace;
 const { parseMarkdownBlocks, parseMarkdownInline } = markdownModule.namespace;
 
@@ -106,7 +107,7 @@ test('nova conversa sem historicoId permite digitar sem simular ID persistido', 
     sending: false,
   }), true);
   assert.doesNotMatch(historyScreenSource, /createHistory\(/);
-  assert.match(historyScreenSource, /navigation\.navigate\('Chat', \{ mode: 'new' \}\)/);
+  assert.match(historyScreenSource, /navigation\.navigate\('Chat', \{ mode: 'new', chatSessionId:/);
   assert.match(chatApiSource, /apiClient\.post\('\/historicos\/mensagens'/);
 });
 
@@ -142,6 +143,7 @@ test('navegacao explicita separa conversa nova de historico existente', () => {
   const newRoute = resolveChatRoute({ mode: 'new', historicoId: 71 });
   assert.equal(newRoute.isNewConversation, true);
   assert.equal(newRoute.routeHistoricoId, null);
+  assert.equal(newRoute.chatSessionId, '');
 
   const existingRoute = resolveChatRoute({ mode: 'existing', historicoId: 71 });
   assert.equal(existingRoute.isNewConversation, false);
@@ -151,6 +153,30 @@ test('navegacao explicita separa conversa nova de historico existente', () => {
   assert.equal(legacyExistingRoute.isNewConversation, false);
   assert.equal(legacyExistingRoute.routeHistoricoId, 71);
   assert.match(historyScreenSource, /mode: 'existing'/);
+});
+
+test('sessao nova impede que o ID criado por uma conversa anterior atravesse a troca de rota', () => {
+  assert.equal(resolveEffectiveHistoryId({
+    isNewConversation: true,
+    routeHistoricoId: null,
+    createdHistoryId: 71,
+    createdHistorySessionId: 'sessao-antiga',
+    chatSessionId: 'sessao-nova',
+  }), null);
+  assert.equal(resolveEffectiveHistoryId({
+    isNewConversation: true,
+    routeHistoricoId: null,
+    createdHistoryId: 71,
+    createdHistorySessionId: 'sessao-nova',
+    chatSessionId: 'sessao-nova',
+  }), 71);
+  assert.equal(resolveEffectiveHistoryId({
+    isNewConversation: false,
+    routeHistoricoId: 99,
+    createdHistoryId: 71,
+    createdHistorySessionId: 'sessao-antiga',
+    chatSessionId: null,
+  }), 99);
 });
 
 test('guards impedem resposta tardia após troca de conversa ou invalidação da requisição', () => {

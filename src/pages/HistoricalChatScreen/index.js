@@ -9,6 +9,7 @@ import ChatItem from '../../components/ChatComponents/historicalChatItem';
 import { deleteHistory, getChatErrorMessage, listHistories } from '../../api/chat';
 import { COLORS } from '../../constants/colors';
 import { styles } from './styles';
+import { createChatSessionId } from '../ChatScreen/chatState';
 
 function formatHistoryDate(value) {
   const date = new Date(value);
@@ -67,7 +68,7 @@ export default function HistoricalChatScreen({ navigation }) {
   );
 
   const handleCreateHistory = useCallback(() => {
-    navigation.navigate('Chat', { mode: 'new' });
+    navigation.navigate('Chat', { mode: 'new', chatSessionId: createChatSessionId() });
   }, [navigation]);
 
   const confirmDeleteHistory = useCallback((history) => {
